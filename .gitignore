@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+saved_reports/
+.DS_Store
+sec-edgar-filings/

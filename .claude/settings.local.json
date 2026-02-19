@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c:*)",
+      "Bash(streamlit run:*)",
+      "Bash(python3:*)",
+      "Bash(/Users/kiangolshan/Documents/Dev/financial-report-generator/edgar_fetcher.py:*)"
+    ]
+  }
+}
