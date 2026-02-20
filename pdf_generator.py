@@ -566,35 +566,36 @@ def _thesis_section(thesis: dict, st: dict) -> list:
     bear = thesis.get("bear_case", [])
     catalysts = thesis.get("key_catalysts", [])
 
-    def _side(title, points, fg, bg, border):
-        rows = [[Paragraph(title, ParagraphStyle(
-            "SideT", fontSize=8.5, fontName="Helvetica-Bold", textColor=fg,
-        ))]]
-        for p in points:
-            rows.append([Paragraph(f"▸  {p}", ParagraphStyle(
-                "SideB", fontSize=8.5, fontName="Helvetica", textColor=_BODY, leading=13,
-            ))])
-        t = Table(rows, colWidths=[PAGE_W * 0.46])
-        t.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, -1), bg),
-            ("TOPPADDING", (0, 0), (-1, -1), 7),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-            ("LEFTPADDING", (0, 0), (-1, -1), 10),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-            ("BOX", (0, 0), (-1, -1), 1, border),
-        ]))
-        return t
+    # Flat multi-row 2-col table — splittable across pages (avoids LayoutError)
+    _bull_t = ParagraphStyle("BullT", fontSize=8.5, fontName="Helvetica-Bold", textColor=_BUY_FG)
+    _bear_t = ParagraphStyle("BearT", fontSize=8.5, fontName="Helvetica-Bold", textColor=_SELL_FG)
+    _side_b = ParagraphStyle("SideB", fontSize=8.5, fontName="Helvetica", textColor=_BODY, leading=13)
+    _empty  = Paragraph("", _side_b)
 
-    bull_tbl = _side("▲  BULL CASE", bull, _BUY_FG, _BUY_BG, _BUY_BAR)
-    bear_tbl = _side("▼  BEAR CASE", bear, _SELL_FG, _SELL_BG, _SELL_BAR)
-    sides = Table([[bull_tbl, Spacer(0.08 * inch, 1), bear_tbl]],
-                  colWidths=[PAGE_W * 0.46, 0.08 * inch, PAGE_W * 0.46])
+    half = PAGE_W * 0.50
+    side_rows = [[
+        Paragraph("▲  BULL CASE", _bull_t),
+        Paragraph("▼  BEAR CASE", _bear_t),
+    ]]
+    for i in range(max(len(bull), len(bear))):
+        side_rows.append([
+            Paragraph(f"▸  {bull[i]}", _side_b) if i < len(bull) else _empty,
+            Paragraph(f"▸  {bear[i]}", _side_b) if i < len(bear) else _empty,
+        ])
+
+    sides = Table(side_rows, colWidths=[half, half])
     sides.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (0, -1), _BUY_BG),
+        ("BACKGROUND", (1, 0), (1, -1), _SELL_BG),
+        ("BOX", (0, 0), (0, -1), 1, _BUY_BAR),
+        ("BOX", (1, 0), (1, -1), 1, _SELL_BAR),
+        ("TOPPADDING",    (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING",   (0, 0), (0, -1), 10),
+        ("RIGHTPADDING",  (0, 0), (0, -1), 14),
+        ("LEFTPADDING",   (1, 0), (1, -1), 14),
+        ("RIGHTPADDING",  (1, 0), (1, -1), 10),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-        ("TOPPADDING", (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
 
     items.append(sides)
