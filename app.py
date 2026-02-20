@@ -6,8 +6,6 @@ Sleek, investment-bank quality Streamlit front-end.
 import json
 import os
 import re
-import shutil
-import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -300,20 +298,14 @@ with st.sidebar:
     # Handle search
     if search_btn and ticker_input:
         if st.session_state.get("search_ticker") != ticker_input:
-            old_dir = st.session_state.get("filing_dir")
-            if old_dir:
-                shutil.rmtree(old_dir, ignore_errors=True)
-            for key in ["filing_dir", "filings_meta", "report_data",
-                        "pdf_bytes", "search_ticker", "selected_period_idx",
-                        "filing_url"]:
+            for key in ["filings_meta", "report_data", "pdf_bytes",
+                        "search_ticker", "selected_period_idx", "filing_url"]:
                 st.session_state.pop(key, None)
 
         if "filings_meta" not in st.session_state:
             with st.spinner("Searching SEC EDGAR…"):
                 try:
-                    dl_dir = tempfile.mkdtemp()
-                    filings = search_filings(ticker_input, dl_dir)
-                    st.session_state.filing_dir     = dl_dir
+                    filings = search_filings(ticker_input)
                     st.session_state.filings_meta   = filings
                     st.session_state.search_ticker  = ticker_input
                 except ValueError as exc:
@@ -359,7 +351,7 @@ with st.sidebar:
                 with st.status("Generating institutional report…", expanded=True) as status:
                     try:
                         st.write("📥 Extracting 10-K filing text…")
-                        text = extract_filing_text(selected["directory"])
+                        text = extract_filing_text(selected["accession_id"])
 
                         st.write(f"🤖 Analyzing {len(text):,} characters with Claude Sonnet…")
                         report = analyze_10k(

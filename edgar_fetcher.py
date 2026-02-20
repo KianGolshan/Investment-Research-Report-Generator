@@ -1,23 +1,31 @@
 """
 edgar_fetcher.py
-Downloads and parses SEC 10-K filings.  Designed to be called in two steps:
-  1. search_filings(ticker, download_dir)  → list of filing metadata dicts
-  2. extract_filing_text(filing_dir)       → str (cleaned 10-K body text)
-The download_dir must be managed by the caller (store in session_state, clean up on ticker change).
+Fetches and extracts SEC 10-K filings via edgartools.  Two-step API:
+  1. search_filings(ticker)          → list of filing metadata dicts
+  2. extract_filing_text(accession)  → str (XBRL financials + targeted sections)
+
+Performance features:
+  - use_local_storage caches filings locally (~5s first fetch → 0s on subsequent)
+  - TenK structured extraction sends only relevant sections to Claude (~120K chars)
+    instead of the full markdown (~400K chars), yielding faster and higher-quality analysis
+  - Single filing.obj() call provides both XBRL statements and section text
 """
 
-import re
+import os
 from datetime import datetime
-from pathlib import Path
-from typing import Optional
 
-import requests
-from bs4 import BeautifulSoup
-from sec_edgar_downloader import Downloader
+from edgar import Company, get_by_accession_number, set_identity, use_local_storage
 
-MAX_CHARS = 400_000  # ~100 K tokens — large enough to capture financial statements deep in 10-K
+# SEC-required identity (must be set before any request)
+_identity = os.getenv("EDGAR_IDENTITY", "FinancialReportGenerator reports@example.com")
+set_identity(_identity)
 
-# Text markers used to locate financial statements inside a filing
+# Cache filings to disk — huge perf win: re-fetches go from ~5s to ~0s
+use_local_storage(True)
+
+MAX_CHARS = 400_000  # fallback cap for non-TenK path
+
+# Markers used to locate financial statements in raw markdown (fallback path only)
 _FIN_MARKERS = [
     "item 8.",
     "item 8 ",
@@ -30,261 +38,252 @@ _FIN_MARKERS = [
     "consolidated statements of cash flows",
 ]
 
-_EDGAR_HEADERS = {
-    "User-Agent": "FinancialReportGenerator reports@example.com",
-    "Accept-Encoding": "gzip, deflate",
-}
+# Max chars per qualitative section (keeps total well within Claude's context)
+_SECTION_MAX = 80_000
+
+# Module-level caches — persist across Streamlit reruns in the same process/session.
+# _filing_cache: avoids the ~4.5s re-fetch from EDGAR for the same accession number.
+# _text_cache:   avoids re-parsing TenK sections on repeat "Generate Report" clicks.
+_filing_cache: dict = {}
+_text_cache:   dict = {}
 
 
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
-def search_filings(ticker: str, download_dir: str) -> list[dict]:
+def search_filings(ticker: str) -> list[dict]:
     ticker = ticker.upper().strip()
 
-    # ── 1. Fetch authoritative metadata from EDGAR ──────────────────────────
-    cik, company_name, api_meta = _edgar_api_metadata(ticker)
-
-    # ── 2. Download filing documents via sec-edgar-downloader ───────────────
-    dl = Downloader("FinancialReportGenerator", "reports@example.com", download_dir)
     try:
-        num = dl.get("10-K", ticker, limit=4)
+        company = Company(ticker)
     except Exception as exc:
-        raise ValueError(f"Failed to download filings for '{ticker}': {exc}") from exc
+        raise ValueError(f"Ticker '{ticker}' not found in SEC EDGAR.") from exc
 
-    if num == 0:
-        raise ValueError(
-            f"No 10-K filings downloaded for '{ticker}'. "
-            "Verify the ticker is correct and listed on a US exchange."
-        )
+    if not company:
+        raise ValueError(f"Ticker '{ticker}' not found in SEC EDGAR.")
 
-    base = Path(download_dir) / "sec-edgar-filings" / ticker / "10-K"
-    if not base.exists():
-        raise ValueError(f"Filing directory not found for '{ticker}'.")
+    try:
+        filings_obj = company.get_filings(form="10-K")
+    except Exception as exc:
+        raise ValueError(f"Could not retrieve filings for '{ticker}': {exc}") from exc
 
-    accession_dirs = sorted([d for d in base.iterdir() if d.is_dir()], reverse=True)
+    recent = list(filings_obj)[:4]
+    if not recent:
+        raise ValueError(f"No 10-K filings found for '{ticker}'.")
 
-    # ── 3. Combine downloaded dirs with API metadata ─────────────────────────
-    filings = []
-    for acc_dir in accession_dirs:
-        dir_name = acc_dir.name  # e.g. "0000320193-24-000123"
+    results = []
+    for filing in recent:
+        # period_of_report is a string like "2025-09-27"; filing_date is datetime.date
+        period_of_report = filing.period_of_report or ""
+        filing_date      = filing.filing_date
 
-        # Match by accession number (API returns same dash-separated format)
-        meta = next((m for m in api_meta if m["accession"] == dir_name), None)
-        if meta:
-            period_str = meta["period"]  # YYYYMMDD
-            filed_str  = meta["filed"]   # YYYYMMDD
+        try:
+            period_date = datetime.strptime(period_of_report, "%Y-%m-%d").date()
+            period_str  = period_date.strftime("%Y%m%d")
+            period_fmt  = period_date.strftime("%B %d, %Y")
+            fy          = str(period_date.year)
+        except (ValueError, TypeError):
+            period_str = ""
+            period_fmt = "Unknown"
+            fy         = ""
+
+        if filing_date:
+            filed_fmt = filing_date.strftime("%b %Y")
         else:
-            # Fallback: try parsing local file header
-            hdr = _read_filing_header(acc_dir)
-            period_str = hdr.get("period", "")
-            filed_str  = hdr.get("filed", "")
-
-        fy         = _extract_year(period_str)
-        period_fmt = _format_date(period_str)
-        filed_fmt  = _format_date(filed_str, short=True)
+            filed_fmt = "Unknown"
 
         label = f"FY {fy}  —  Year ended {period_fmt}" if fy else period_fmt
         if filed_fmt != "Unknown":
             label += f"  (Filed {filed_fmt})"
 
-        # Build direct link to EDGAR filing index
-        accession_nodash = dir_name.replace("-", "")
-        filing_url = (
-            f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession_nodash}/"
-        )
-
-        filings.append({
-            "accession_id":     dir_name,
+        results.append({
+            "accession_id":     filing.accession_number,
             "period":           period_str,
             "period_formatted": period_fmt,
             "filed_formatted":  filed_fmt,
-            "fiscal_year":      fy or "",
+            "fiscal_year":      fy,
             "label":            label,
-            "directory":        str(acc_dir),
-            "company_name":     company_name,
-            "cik":              cik,
-            "filing_url":       filing_url,
+            "company_name":     company.name,
+            "cik":              str(company.cik),
+            "filing_url":       filing.url,
         })
 
-    return filings
+    return results
 
 
-# ---------------------------------------------------------------------------
-# EDGAR REST API helpers
-# ---------------------------------------------------------------------------
+def extract_filing_text(accession_number: str) -> str:
+    """Return filing content optimised for Claude analysis.
 
-def _edgar_api_metadata(ticker: str) -> tuple[str, str, list[dict]]:
-    # Step 1: ticker → CIK
-    try:
-        resp = requests.get(
-            "https://www.sec.gov/files/company_tickers.json",
-            headers=_EDGAR_HEADERS, timeout=10,
-        )
-        resp.raise_for_status()
-    except Exception as exc:
-        raise ValueError(f"Could not reach SEC EDGAR: {exc}") from exc
+    Fast path (TenK): assembles XBRL financials + targeted qualitative sections
+    (Business, Risk Factors, MD&A, Governance) — ~120K chars total.
 
-    cik = None
-    for entry in resp.json().values():
-        if entry.get("ticker", "").upper() == ticker.upper():
-            cik = str(entry["cik_str"])
-            break
-    if not cik:
-        raise ValueError(f"Ticker '{ticker}' not found in SEC EDGAR.")
+    Fallback path: full markdown, truncated to MAX_CHARS with financial-statement
+    splicing to ensure financials are always included.
 
-    # Step 2: CIK → submission metadata
-    try:
-        resp = requests.get(
-            f"https://data.sec.gov/submissions/CIK{int(cik):010d}.json",
-            headers=_EDGAR_HEADERS, timeout=10,
-        )
-        resp.raise_for_status()
-    except Exception as exc:
-        raise ValueError(f"Could not fetch EDGAR submissions for CIK {cik}: {exc}") from exc
+    Both the filing object and the extracted text are cached in memory for the
+    lifetime of the process, so repeat calls are instant.
+    """
+    if accession_number in _text_cache:
+        return _text_cache[accession_number]
 
-    data        = resp.json()
-    company_name = data.get("name", "")
-    recent      = data.get("filings", {}).get("recent", {})
-    forms        = recent.get("form", [])
-    # FIX: The EDGAR API uses "reportDate", not "periodOfReport"
-    periods      = recent.get("reportDate", [])
-    filed_dates  = recent.get("filingDate", [])
-    accessions   = recent.get("accessionNumber", [])
+    if accession_number in _filing_cache:
+        filing = _filing_cache[accession_number]
+    else:
+        try:
+            filing = get_by_accession_number(accession_number)
+        except Exception as exc:
+            raise ValueError(
+                f"Could not retrieve filing '{accession_number}' from SEC EDGAR: {exc}"
+            ) from exc
+        if filing is None:
+            raise ValueError(f"Filing '{accession_number}' not found in SEC EDGAR.")
+        _filing_cache[accession_number] = filing
 
-    results = []
-    for form, period, filed, accnum in zip(forms, periods, filed_dates, accessions):
-        if form == "10-K":
-            results.append({
-                "accession": accnum,                       # "XXXXXXXXXX-YY-ZZZZZZ"
-                "period":    period.replace("-", ""),      # "YYYYMMDD"
-                "filed":     filed.replace("-", ""),       # "YYYYMMDD"
-            })
-        if len(results) >= 4:
-            break
+    # Fast path: TenK structured extraction
+    text = _extract_tenk_text(filing)
 
-    return cik, company_name, results
-
-
-# ---------------------------------------------------------------------------
-# Internal file-parsing helpers (fallback only)
-# ---------------------------------------------------------------------------
-
-def _read_filing_header(directory: Path) -> dict:
-    full_sub = directory / "full-submission.txt"
-    if not full_sub.exists():
-        return {}
-    try:
-        with open(full_sub, "r", encoding="utf-8", errors="ignore") as f:
-            header = f.read(8192)
-
-        def _find(pattern: str) -> str:
-            m = re.search(pattern, header)
-            return m.group(1).strip() if m else ""
-
-        # FIX: Use the correct header field names from SEC EDGAR full-submission.txt format.
-        # The actual format is:
-        #   CONFORMED PERIOD OF REPORT:\t20240928
-        #   FILED AS OF DATE:\t\t20241101
-        # The old patterns used XML-style tags (<PERIOD-OF-REPORT>) which do not appear
-        # in the actual file.
-        return {
-            "period": _find(r"CONFORMED PERIOD OF REPORT:\s+(\d{8})"),
-            "filed":  _find(r"FILED AS OF DATE:\s+(\d{8})"),
-            "company_name": _find(r"CONFORMED NAME:\s+(.+)"),
-        }
-    except Exception:
-        return {}
-
-
-def _format_date(date_str: str, short: bool = False) -> str:
-    if not date_str or len(date_str) != 8:
-        return "Unknown"
-    try:
-        dt = datetime.strptime(date_str, "%Y%m%d")
-        return dt.strftime("%b %Y") if short else dt.strftime("%B %d, %Y")
-    except ValueError:
-        return date_str
-
-
-def _extract_year(period_str: str) -> Optional[str]:
-    return period_str[:4] if len(period_str) >= 4 else None
-
-
-def _extract_text(directory: Path) -> str:
-    all_files = [f for f in directory.iterdir() if f.is_file()]
-
-    html_files = sorted(
-        [
-            f for f in all_files
-            if f.suffix.lower() in {".htm", ".html"}
-            and not any(x in f.name.lower() for x in ("ex-", "_ex", "exhibit", "index", "r1.", "r2.", "r3."))
-        ],
-        key=lambda f: f.stat().st_size,
-        reverse=True,
-    )
-    for hf in html_files:
-        text = _html_to_text(hf)
-        if len(text) > 5_000:
-            return _truncate(text)
-
-    full_sub = directory / "full-submission.txt"
-    if full_sub.exists():
-        text = _parse_full_submission(full_sub)
-        if text:
-            return _truncate(text)
-
-    for tf in sorted([f for f in all_files if f.suffix.lower() == ".txt"],
-                     key=lambda f: f.stat().st_size, reverse=True):
-        text = _html_to_text(tf)
-        if len(text) > 5_000:
-            return _truncate(text)
-
-    return ""
-
-
-def extract_filing_text(filing_dir: str) -> str:
-    text = _extract_text(Path(filing_dir))
     if not text:
-        raise ValueError("Could not extract readable text from this filing.")
+        # Fallback: full markdown with XBRL prepended
+        xbrl_block = _extract_xbrl_block_from_filing(filing)
+        body = ""
+        try:
+            body = filing.markdown() or ""
+        except Exception:
+            pass
+        if not body:
+            try:
+                body = filing.text() or ""
+            except Exception:
+                pass
+        if not body:
+            raise ValueError("Could not extract readable text from this filing.")
+        body = _truncate(body)
+        text = (xbrl_block + "\n\n" + body) if xbrl_block else body
+
+    _text_cache[accession_number] = text
     return text
 
 
-def _html_to_text(filepath: Path) -> str:
+# ---------------------------------------------------------------------------
+# TenK structured extraction (fast path)
+# ---------------------------------------------------------------------------
+
+def _extract_tenk_text(filing) -> str:
+    """Use filing.obj() (TenK) to extract XBRL statements + targeted sections.
+    Returns empty string if TenK is unavailable (non-standard filer, error).
+    """
     try:
-        raw = filepath.read_text(encoding="utf-8", errors="ignore")
-        if "<html" in raw[:2000].lower():
-            soup = BeautifulSoup(raw, "lxml")
-            for tag in soup(["script", "style", "meta", "link", "noscript"]):
-                tag.decompose()
-            text = soup.get_text(separator="\n", strip=True)
-        else:
-            text = raw
-        return re.sub(r"\n{3,}", "\n\n", text).strip()
+        tenk = filing.obj()
+        if tenk is None:
+            return ""
     except Exception:
         return ""
 
+    # XBRL financial statements (exact numbers, directly from TenK)
+    xbrl_block = _extract_xbrl_from_tenk(tenk)
 
-def _parse_full_submission(filepath: Path) -> str:
+    # Targeted qualitative sections — only what Claude actually needs
+    section_specs = [
+        ("business",                      "ITEM 1 — BUSINESS"),
+        ("risk_factors",                  "ITEM 1A — RISK FACTORS"),
+        ("management_discussion",         "ITEM 7 — MD&A"),
+        ("directors_officers_and_governance", "ITEM 10 — DIRECTORS, OFFICERS & GOVERNANCE"),
+    ]
+
+    section_parts = []
+    for attr, label in section_specs:
+        try:
+            content = getattr(tenk, attr, None)
+            if content and isinstance(content, str) and len(content) > 200:
+                # Cap each section individually so no single item dominates
+                section_parts.append(f"=== {label} ===\n{content[:_SECTION_MAX]}")
+        except Exception:
+            continue
+
+    if not xbrl_block and not section_parts:
+        return ""
+
+    parts = []
+    if xbrl_block:
+        parts.append(xbrl_block)
+    parts.extend(section_parts)
+    return "\n\n".join(parts)
+
+
+def _extract_xbrl_from_tenk(tenk) -> str:
+    """Render XBRL financial statements directly from the TenK object.
+    TenK exposes income_statement, balance_sheet, cash_flow_statement as
+    Statement objects — no separate xbrl() call required.
+    """
+    statement_attrs = [
+        ("income_statement",    "INCOME STATEMENT"),
+        ("balance_sheet",       "BALANCE SHEET"),
+        ("cash_flow_statement", "CASH FLOW STATEMENT"),
+    ]
+
+    sections = []
+    for attr, _label in statement_attrs:
+        try:
+            stmt = getattr(tenk, attr, None)
+            if stmt:
+                rendered = str(stmt)
+                if rendered and len(rendered) > 100:
+                    sections.append(rendered)
+        except Exception:
+            continue
+
+    if not sections:
+        return ""
+
+    header = (
+        "=== VERIFIED XBRL FINANCIALS ===\n"
+        "Exact figures extracted from the filing's structured XBRL data. "
+        "Use these numbers verbatim for all financial metrics.\n"
+    )
+    return header + "\n\n".join(sections) + "\n=== END XBRL FINANCIALS ==="
+
+
+# ---------------------------------------------------------------------------
+# Fallback XBRL extraction (used when TenK is unavailable)
+# ---------------------------------------------------------------------------
+
+def _extract_xbrl_block_from_filing(filing) -> str:
+    """Fallback: extract XBRL via filing.xbrl() when filing.obj() is unavailable."""
     try:
-        content = filepath.read_text(encoding="utf-8", errors="ignore")
-        for match in re.finditer(
-            r"<DOCUMENT>\s*<TYPE>10-K.*?<TEXT>(.*?)</TEXT>",
-            content,
-            re.DOTALL | re.IGNORECASE,
-        ):
-            raw = match.group(1).strip()
-            if "<html" in raw[:500].lower():
-                soup = BeautifulSoup(raw, "lxml")
-                for tag in soup(["script", "style", "meta", "link"]):
-                    tag.decompose()
-                return re.sub(r"\n{3,}", "\n\n", soup.get_text(separator="\n", strip=True))
-            return re.sub(r"\n{3,}", "\n\n", raw).strip()
+        xbrl = filing.xbrl()
+        if xbrl is None:
+            return ""
     except Exception:
         return ""
-    return ""
 
+    sections = []
+    for stmt_type in ("IncomeStatement", "BalanceSheet", "CashFlowStatement"):
+        try:
+            meta = xbrl.get_statement_by_type(stmt_type)
+            if not meta:
+                continue
+            role = meta.get("role")
+            rendered = xbrl.render_statement(role)
+            if rendered:
+                sections.append(str(rendered))
+        except Exception:
+            continue
+
+    if not sections:
+        return ""
+
+    header = (
+        "=== VERIFIED XBRL FINANCIALS ===\n"
+        "Exact figures extracted from the filing's structured XBRL data. "
+        "Use these numbers verbatim for all financial metrics.\n"
+    )
+    return header + "\n\n".join(sections) + "\n=== END XBRL FINANCIALS ==="
+
+
+# ---------------------------------------------------------------------------
+# Markdown fallback truncation
+# ---------------------------------------------------------------------------
 
 def _truncate(text: str, max_chars: int = MAX_CHARS) -> str:
     """Return up to max_chars of the filing, always including the financial
@@ -292,47 +291,40 @@ def _truncate(text: str, max_chars: int = MAX_CHARS) -> str:
 
     Strategy:
     1. If text fits within max_chars, return it as-is.
-    2. Otherwise, locate the financial statements section using common headers.
-    3. Allocate the first 40% of the budget to front matter (business/risk) and
-       the remaining 60% starting from the financial statements section.
-    4. If no financial section is found, fall back to a simple head-truncation.
+    2. Locate the financial statements section using common section headers.
+    3. Allocate the first 40% of the budget to front matter and the remaining
+       60% starting from the financial statements section.
+    4. If no financial section is found, fall back to simple head-truncation.
     """
     if len(text) <= max_chars:
         return text
 
     text_lower = text.lower()
 
-    # Search for the financial statements section
     fin_start = -1
     for marker in _FIN_MARKERS:
         idx = text_lower.find(marker)
-        # Skip hits in the first 5 % of text (likely table-of-contents mentions)
-        min_pos = len(text) // 20
+        min_pos = len(text) // 20  # skip table-of-contents hits in first 5%
         if idx > min_pos:
-            fin_start = max(0, idx - 300)   # include a little context before the header
+            fin_start = max(0, idx - 300)
             break
 
     if fin_start > 0:
         front_budget = int(max_chars * 0.40)
         fin_budget   = max_chars - front_budget
-
-        front_text = text[:front_budget]
-        fin_text   = text[fin_start : fin_start + fin_budget]
+        front_text   = text[:front_budget]
+        fin_text     = text[fin_start : fin_start + fin_budget]
 
         if fin_start > front_budget:
-            # Financial statements fall outside the front portion — splice them in
             skipped = fin_start - front_budget
             return (
                 front_text
-                + f"\n\n[... {skipped:,} characters of middle filing omitted"
-                f" — financial statements follow ...]\n\n"
+                + f"\n\n[... {skipped:,} characters omitted — financial statements follow ...]\n\n"
                 + fin_text
                 + "\n\n[Filing truncated — front matter + financial statements shown]"
             )
-        # Financial statements are already inside the front portion; just truncate normally
 
-    # Fallback: simple head truncation, break on a paragraph boundary
-    clip = text[:max_chars]
+    clip     = text[:max_chars]
     boundary = clip.rfind("\n\n")
     if boundary > max_chars * 0.90:
         clip = clip[:boundary]
