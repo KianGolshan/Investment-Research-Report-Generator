@@ -115,15 +115,15 @@ def _build_styles() -> dict:
         # Cover
         "cover_company": ParagraphStyle(
             "CoverCompany", fontSize=22, fontName="Helvetica-Bold",
-            textColor=white, spaceAfter=4, alignment=TA_LEFT,
+            textColor=white, leading=28, spaceAfter=0, alignment=TA_LEFT,
         ),
         "cover_meta": ParagraphStyle(
             "CoverMeta", fontSize=10, fontName="Helvetica",
-            textColor=HexColor("#94a3b8"), spaceAfter=2, alignment=TA_LEFT,
+            textColor=HexColor("#94a3b8"), leading=14, spaceAfter=0, alignment=TA_LEFT,
         ),
         "cover_sector": ParagraphStyle(
             "CoverSector", fontSize=9, fontName="Helvetica",
-            textColor=_GOLD, spaceAfter=0, alignment=TA_LEFT,
+            textColor=_GOLD, leading=13, spaceAfter=0, alignment=TA_LEFT,
         ),
         # Section
         "section_head": ParagraphStyle(
@@ -304,12 +304,15 @@ def _cover(report: dict, st: dict) -> list:
     text_tbl = Table(text_rows, colWidths=[PAGE_W - 1.4 * inch])
     text_tbl.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), _NAVY),
-        ("TOPPADDING", (0, 0), (0, 0), 16),
-        ("BOTTOMPADDING", (0, -1), (-1, -1), 16),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (0, 0), 16),       # company name: 16pt top
+        ("BOTTOMPADDING", (0, 0), (0, 0), 6),      # company name: 6pt bottom
+        ("TOPPADDING", (0, 1), (0, 1), 4),         # sector: 4pt top
+        ("BOTTOMPADDING", (0, 1), (0, 1), 4),      # sector: 4pt bottom
+        ("TOPPADDING", (0, 2), (0, 2), 4),         # meta: 4pt top
+        ("BOTTOMPADDING", (0, 2), (0, 2), 16),     # meta: 16pt bottom
         ("LEFTPADDING", (0, 0), (-1, -1), 14),
         ("RIGHTPADDING", (0, 0), (-1, -1), 14),
-        ("TOPPADDING", (0, 1), (-1, -1), 2),
-        ("BOTTOMPADDING", (0, 0), (-1, -2), 2),
     ]))
 
     # Combine text + badge

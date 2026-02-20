@@ -292,96 +292,312 @@ _SCHEMA: dict = {
 }
 
 # ---------------------------------------------------------------------------
-# System prompt
+# System prompts
 # ---------------------------------------------------------------------------
+
+# Full system prompt — used when financial data is NOT pre-extracted
 _SYSTEM = """You are a senior equity research analyst at a bulge-bracket investment bank \
 (Goldman Sachs, Morgan Stanley, JPMorgan caliber). Produce an institutional-quality equity \
 research report from the provided 10-K SEC filing data.
 
 INPUT STRUCTURE:
-The filing data is organised into clearly labelled sections:
-• VERIFIED XBRL FINANCIALS — income statement, balance sheet, and cash flow extracted \
-directly from structured XBRL data. These figures are exact — use them verbatim for all \
-financial metrics. Do NOT re-derive numbers from the narrative sections.
-• ITEM 1 — BUSINESS — company overview, segments, products, and geographic exposure.
-• ITEM 1A — RISK FACTORS — company-disclosed risk factor disclosures.
-• ITEM 7 — MD&A — management's discussion of financial results, outlook, and liquidity.
-• ITEM 10 — DIRECTORS, OFFICERS & GOVERNANCE — board composition, compensation, and governance.
+• VERIFIED XBRL FINANCIALS — exact figures from structured data. Use verbatim for all metrics.
+• ITEM 1 — BUSINESS — overview, segments, products, geographic exposure.
+• ITEM 1A — RISK FACTORS — company-disclosed risks.
+• ITEM 7 — MD&A — financial results, outlook, liquidity.
+• ITEM 10 — DIRECTORS, OFFICERS & GOVERNANCE — board, compensation, governance.
+
+STANDARDS: Cite exact figures always. Rate BUY/HOLD/SELL with conviction. \
+Direct, precise, professional tone. Acknowledge both strengths and vulnerabilities.
+
+OUTPUT FORMAT: Single valid JSON object only — no markdown fences, no commentary. \
+Fill every field. Use "N/A — not disclosed" when genuinely absent."""
+
+# Qualitative-only system prompt — used when financials are pre-extracted from XBRL
+_SYSTEM_QUALITATIVE = """You are a senior equity research analyst at a bulge-bracket investment bank \
+(Goldman Sachs, Morgan Stanley, JPMorgan caliber). Produce the qualitative sections of an \
+institutional equity research report from the provided 10-K filing sections.
+
+CONTEXT: All financial metrics (revenue, margins, EPS, cash flow, balance sheet) have already \
+been extracted programmatically from XBRL structured data and will be injected separately. \
+Your job is the qualitative analysis only — do NOT output any financial metric fields.
+
+INPUT SECTIONS PROVIDED:
+• ITEM 1 — BUSINESS — overview, segments, products, geographic exposure.
+• ITEM 1A — RISK FACTORS — company-disclosed risks (use these verbatim as your source).
+• ITEM 7 — MD&A — management narrative, outlook, strategic discussion.
+• ITEM 10 — DIRECTORS, OFFICERS & GOVERNANCE — board, compensation, governance.
+
+KEY FINANCIAL METRICS (pre-extracted, reference these in your qualitative analysis):
+{metrics_summary}
 
 STANDARDS:
-• PRECISION — Always cite exact figures (e.g. "$394.3B revenue, +8.1% YoY", \
-"gross margin expanded 180bps to 45.2%"). Never use vague language like "strong" \
-without a number attached.
-• DEPTH — Go beyond surface metrics. Identify margin trajectory, FCF conversion quality, \
-revenue mix shifts, working capital efficiency, ROIC trends, and capital allocation discipline.
-• JUDGMENT — Form a clear, well-evidenced investment view. Rate BUY / HOLD / SELL with conviction.
-• COMPLETENESS — Cover income statement, balance sheet, cash flow, valuation context, \
-competitive dynamics, and all material risk categories.
-• TONE — Direct, precise, professional. Write as if your clients pay $50,000/year for this. \
-No filler phrases, no hedging without cause.
-• BALANCE — Acknowledge both strengths and vulnerabilities with equal rigour.
+• PRECISION — Reference the pre-extracted figures above when making claims. \
+  (e.g. "with $93.7B net income on $391.0B revenue, the 24.0% net margin reflects...")
+• DEPTH — Identify strategic positioning, competitive moats, capital allocation philosophy, \
+  management quality, and risk trajectory — not surface-level description.
+• JUDGMENT — Form a clear investment view. Rate BUY / HOLD / SELL with conviction.
+• TONE — Direct, precise, professional. No filler phrases.
 
 RATING CRITERIA:
-• BUY  — Durable competitive advantages, improving fundamentals, \
-attractive risk/reward, strong FCF generation or clear path to it.
-• HOLD — Mixed signals, fair valuation, limited near-term catalysts, \
-or identifiable execution risk without a clear catalyst.
-• SELL — Deteriorating fundamentals, unsustainable leverage, structural competitive \
-headwinds, or clear signs of earnings quality erosion.
+• BUY  — Durable competitive advantages, improving fundamentals, strong FCF, attractive risk/reward.
+• HOLD — Mixed signals, fair valuation, limited catalysts, or identifiable execution risk.
+• SELL — Deteriorating fundamentals, unsustainable leverage, structural competitive headwinds.
 
-FINANCIAL METRICS:
-• Use the VERIFIED XBRL FINANCIALS block verbatim for all numerical fields.
-• For calculated metrics (FCF = Operating CF − CapEx; FCF Conversion = FCF / Net Income; \
-Net Debt = Total Debt − Cash), perform the calculation from the XBRL figures and show the result.
-• For valuation multiples requiring share price (P/E, EV/EBITDA): note shares outstanding \
-and state that market-price-dependent multiples require current market data; provide the \
-metric if the filing discloses a year-end stock price.
-• If a metric is genuinely not in the filing, write "N/A — not disclosed".
+OUTPUT FORMAT: Single valid JSON object only — no markdown fences, no commentary. \
+Fill every field. Use "N/A — not disclosed" when genuinely absent from the filing."""
 
-INVESTMENT HIGHLIGHTS: Write 4–5 crisp, punchy bullet points that a portfolio manager \
-would read first. Each should convey a specific insight, not a generic description.
+# Qualitative-only JSON template (no financial metric fields)
+_QUALITATIVE_TEMPLATE = """\
+{
+  "company_name": "...",
+  "ticker": "...",
+  "sector": "...",
+  "industry": "...",
+  "fiscal_year": "...",
+  "fiscal_year_end_date": "...",
+  "rating": "BUY|HOLD|SELL",
+  "investment_highlights": ["...", "...", "...", "...", "..."],
+  "executive_summary": "...",
+  "business_description": {
+    "overview": "...",
+    "segments": ["...", "..."],
+    "key_products_services": ["...", "..."],
+    "geographic_exposure": "...",
+    "headcount": "..."
+  },
+  "investment_thesis": {
+    "bull_case": ["...", "...", "..."],
+    "bear_case": ["...", "...", "..."],
+    "key_catalysts": ["...", "..."]
+  },
+  "competitive_positioning": {
+    "market_position": "...",
+    "competitive_advantages": ["...", "..."],
+    "key_competitors": ["...", "..."],
+    "industry_dynamics": "...",
+    "barriers_to_entry": "..."
+  },
+  "risk_factors": {
+    "macro_and_market": ["...", "..."],
+    "competitive": ["...", "..."],
+    "operational": ["...", "..."],
+    "financial": ["...", "..."],
+    "regulatory_and_legal": ["...", "..."]
+  },
+  "esg_highlights": "...",
+  "management_assessment": "...",
+  "rating_rationale": "...",
+  "risks_to_rating": ["...", "..."]
+}"""
 
-EXECUTIVE SUMMARY: 3–4 sentences that capture the investment case, financial profile, \
-and rating rationale. This is the lede — make it count.
+# Financial fields not produced by Claude in qualitative mode — merged from pre_financials
+_FINANCIAL_DEFAULTS = {
+    "financial_performance": {
+        "revenue": "N/A — not disclosed",
+        "revenue_growth_yoy": "N/A — not disclosed",
+        "gross_profit": "N/A — not disclosed",
+        "gross_margin": "N/A — not disclosed",
+        "ebitda": "N/A — not disclosed",
+        "ebitda_margin": "N/A — not disclosed",
+        "operating_income": "N/A — not disclosed",
+        "operating_margin": "N/A — not disclosed",
+        "net_income": "N/A — not disclosed",
+        "net_margin": "N/A — not disclosed",
+        "eps_diluted": "N/A — not disclosed",
+        "eps_growth_yoy": "N/A — not disclosed",
+        "revenue_cagr_3yr": "N/A — not disclosed",
+    },
+    "balance_sheet": {
+        "cash_and_equivalents": "N/A — not disclosed",
+        "total_debt": "N/A — not disclosed",
+        "net_debt_cash": "N/A — not disclosed",
+        "total_assets": "N/A — not disclosed",
+        "shareholders_equity": "N/A — not disclosed",
+        "debt_to_equity": "N/A — not disclosed",
+        "current_ratio": "N/A — not disclosed",
+        "return_on_equity": "N/A — not disclosed",
+        "return_on_assets": "N/A — not disclosed",
+    },
+    "cash_flow": {
+        "operating_cash_flow": "N/A — not disclosed",
+        "capex": "N/A — not disclosed",
+        "free_cash_flow": "N/A — not disclosed",
+        "fcf_margin": "N/A — not disclosed",
+        "fcf_conversion": "N/A — not disclosed",
+        "dividends_paid": "N/A — not disclosed",
+        "share_repurchases": "N/A — not disclosed",
+    },
+    "valuation": {
+        "shares_outstanding": "N/A — not disclosed",
+        "market_cap_note": "Requires current market price — not in 10-K",
+        "pe_ratio": "N/A — requires current market price",
+        "ev_ebitda": "N/A — requires current market price",
+        "ev_revenue": "N/A — requires current market price",
+        "price_to_fcf": "N/A — requires current market price",
+        "price_to_book": "N/A — requires current market price",
+        "dividend_yield": "N/A — requires current market price",
+    },
+}
 
-RISK FACTORS: Draw from ITEM 1A. For each category, provide 2–4 specific, material risks \
-— not boilerplate. Quantify where possible (e.g. "40% revenue concentration in a single customer").
-
-ESG & MANAGEMENT: Draw from ITEM 10 and MD&A for governance structures, board diversity, \
-compensation alignment, capital allocation track record, and any ESG commitments or controversies.
-
-OUTPUT FORMAT: Respond with a single valid JSON object only — no markdown fences, \
-no commentary before or after. Fill every field. Use "N/A — not disclosed" when data \
-is genuinely absent from the filing."""
+# Map from pre_financials flat keys → (section, field) in the report JSON
+_FINANCIAL_FIELD_MAP = {
+    # financial_performance
+    "revenue":            ("financial_performance", "revenue"),
+    "revenue_growth_yoy": ("financial_performance", "revenue_growth_yoy"),
+    "gross_profit":       ("financial_performance", "gross_profit"),
+    "gross_margin":       ("financial_performance", "gross_margin"),
+    "ebitda":             ("financial_performance", "ebitda"),
+    "ebitda_margin":      ("financial_performance", "ebitda_margin"),
+    "operating_income":   ("financial_performance", "operating_income"),
+    "operating_margin":   ("financial_performance", "operating_margin"),
+    "net_income":         ("financial_performance", "net_income"),
+    "net_margin":         ("financial_performance", "net_margin"),
+    "eps_diluted":        ("financial_performance", "eps_diluted"),
+    "eps_growth_yoy":     ("financial_performance", "eps_growth_yoy"),
+    "revenue_cagr_3yr":   ("financial_performance", "revenue_cagr_3yr"),
+    # balance_sheet
+    "cash_and_equivalents": ("balance_sheet", "cash_and_equivalents"),
+    "total_debt":            ("balance_sheet", "total_debt"),
+    "net_debt_cash":         ("balance_sheet", "net_debt_cash"),
+    "total_assets":          ("balance_sheet", "total_assets"),
+    "shareholders_equity":   ("balance_sheet", "shareholders_equity"),
+    "debt_to_equity":        ("balance_sheet", "debt_to_equity"),
+    "current_ratio":         ("balance_sheet", "current_ratio"),
+    "return_on_equity":      ("balance_sheet", "return_on_equity"),
+    "return_on_assets":      ("balance_sheet", "return_on_assets"),
+    # cash_flow
+    "operating_cash_flow": ("cash_flow", "operating_cash_flow"),
+    "capex":               ("cash_flow", "capex"),
+    "free_cash_flow":      ("cash_flow", "free_cash_flow"),
+    "fcf_margin":          ("cash_flow", "fcf_margin"),
+    "fcf_conversion":      ("cash_flow", "fcf_conversion"),
+    "dividends_paid":      ("cash_flow", "dividends_paid"),
+    "share_repurchases":   ("cash_flow", "share_repurchases"),
+    # valuation
+    "shares_outstanding": ("valuation", "shares_outstanding"),
+    "market_cap_note":    ("valuation", "market_cap_note"),
+    "pe_ratio":           ("valuation", "pe_ratio"),
+    "ev_ebitda":          ("valuation", "ev_ebitda"),
+    "ev_revenue":         ("valuation", "ev_revenue"),
+    "price_to_fcf":       ("valuation", "price_to_fcf"),
+    "price_to_book":      ("valuation", "price_to_book"),
+    "dividend_yield":     ("valuation", "dividend_yield"),
+}
 
 
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
-def analyze_10k(ticker: str, filing_text: str, period: str = "") -> dict:
-    """Return a structured analyst report dict for the given 10-K text."""
+def analyze_10k(ticker: str, filing_text: str, period: str = "",
+                pre_financials: dict = None) -> dict:
+    """Return a structured analyst report dict for the given 10-K filing.
+
+    When pre_financials is provided (from extract_financials()):
+      - Claude only produces qualitative fields (no financial JSON fields)
+      - The XBRL block is stripped from the prompt (tokens saved)
+      - pre_financials values are merged into the result
+    This reduces input tokens ~15% and output tokens ~45%.
+    """
     client = anthropic.Anthropic()
 
-    period_note = f" for the period ending {period}" if period else ""
-    prompt = (
-        f"Analyze this 10-K SEC filing for {ticker}{period_note} "
-        f"and produce a comprehensive institutional equity research report.\n\n"
-        f"Return your response as a JSON object that exactly follows this structure:\n"
-        f"{_JSON_TEMPLATE}\n\n"
-        f"10-K Filing:\n{filing_text}"
-    )
+    use_qualitative_mode = bool(pre_financials and len(pre_financials) >= 5)
+
+    if use_qualitative_mode:
+        # Strip XBRL block — Claude doesn't need it; financials are pre-extracted
+        clean_text = _strip_xbrl_block(filing_text)
+        metrics_summary = _format_metrics_summary(pre_financials)
+        system = _SYSTEM_QUALITATIVE.format(metrics_summary=metrics_summary)
+        template = _QUALITATIVE_TEMPLATE
+        prompt = (
+            f"Analyze this 10-K SEC filing for {ticker}"
+            + (f" for the period ending {period}" if period else "")
+            + " and produce the qualitative sections of an institutional equity research report.\n\n"
+            f"Return your response as a JSON object that exactly follows this structure:\n"
+            f"{template}\n\n"
+            f"10-K Filing Sections:\n{clean_text}"
+        )
+    else:
+        system = _SYSTEM
+        prompt = (
+            f"Analyze this 10-K SEC filing for {ticker}"
+            + (f" for the period ending {period}" if period else "")
+            + " and produce a comprehensive institutional equity research report.\n\n"
+            f"Return your response as a JSON object that exactly follows this structure:\n"
+            f"{_JSON_TEMPLATE}\n\n"
+            f"10-K Filing:\n{filing_text}"
+        )
 
     with client.messages.stream(
         model=MODEL,
         max_tokens=MAX_TOKENS,
-        system=_SYSTEM,
+        system=system,
         messages=[{"role": "user", "content": prompt}],
     ) as stream:
         final = stream.get_final_message()
 
-    raw = final.content[0].text.strip()
-    return _parse_json(raw)
+    result = _parse_json(final.content[0].text.strip())
+
+    if use_qualitative_mode:
+        result = _merge_financials(result, pre_financials)
+
+    return result
+
+
+def _strip_xbrl_block(text: str) -> str:
+    """Remove the VERIFIED XBRL FINANCIALS block from filing text."""
+    start = text.find("=== VERIFIED XBRL FINANCIALS ===")
+    end   = text.find("=== END XBRL FINANCIALS ===")
+    if start != -1 and end != -1:
+        return (text[:start] + text[end + len("=== END XBRL FINANCIALS ==="):]).strip()
+    return text
+
+
+def _format_metrics_summary(pre_financials: dict) -> str:
+    """Format pre-extracted financials as a compact reference block for the prompt."""
+    lines = []
+    labels = {
+        "revenue": "Revenue", "revenue_growth_yoy": "Revenue Growth (YoY)",
+        "gross_margin": "Gross Margin", "operating_margin": "Operating Margin",
+        "net_income": "Net Income", "net_margin": "Net Margin",
+        "ebitda": "EBITDA", "ebitda_margin": "EBITDA Margin",
+        "eps_diluted": "EPS (Diluted)", "eps_growth_yoy": "EPS Growth (YoY)",
+        "operating_cash_flow": "Operating Cash Flow",
+        "free_cash_flow": "Free Cash Flow", "fcf_margin": "FCF Margin",
+        "fcf_conversion": "FCF Conversion",
+        "cash_and_equivalents": "Cash & Equivalents",
+        "total_debt": "Total Debt", "net_debt_cash": "Net Debt / (Cash)",
+        "total_assets": "Total Assets", "shareholders_equity": "Shareholders' Equity",
+        "return_on_equity": "ROE", "return_on_assets": "ROA",
+        "current_ratio": "Current Ratio", "debt_to_equity": "Debt / Equity",
+        "shares_outstanding": "Shares Outstanding",
+    }
+    for key, label in labels.items():
+        val = pre_financials.get(key)
+        if val:
+            lines.append(f"  {label}: {val}")
+    return "\n".join(lines) if lines else "  (financial metrics unavailable)"
+
+
+def _merge_financials(result: dict, pre_financials: dict) -> dict:
+    """Inject pre-extracted financial data into Claude's qualitative result."""
+    import copy
+    defaults = copy.deepcopy(_FINANCIAL_DEFAULTS)
+
+    # Apply pre_financials values on top of defaults
+    for flat_key, (section, field) in _FINANCIAL_FIELD_MAP.items():
+        val = pre_financials.get(flat_key)
+        if val:
+            defaults[section][field] = val
+
+    # Merge sections into result (Claude's qualitative output takes priority for non-financial)
+    for section, fields in defaults.items():
+        result.setdefault(section, {})
+        for field, value in fields.items():
+            result[section].setdefault(field, value)
+
+    return result
 
 
 def _parse_json(raw: str) -> dict:

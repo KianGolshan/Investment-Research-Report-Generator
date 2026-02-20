@@ -1,31 +1,34 @@
 """
 edgar_fetcher.py
-Fetches and extracts SEC 10-K filings via edgartools.  Two-step API:
-  1. search_filings(ticker)          → list of filing metadata dicts
-  2. extract_filing_text(accession)  → str (XBRL financials + targeted sections)
+Fetches and extracts SEC 10-K filings via edgartools.  Public API:
+  1. search_filings(ticker)           → list of filing metadata dicts
+  2. extract_filing_text(accession)   → str  (targeted sections for qualitative analysis)
+  3. extract_financials(accession)    → dict (all financial fields pre-computed from XBRL)
 
 Performance features:
-  - use_local_storage caches filings locally (~5s first fetch → 0s on subsequent)
-  - TenK structured extraction sends only relevant sections to Claude (~120K chars)
-    instead of the full markdown (~400K chars), yielding faster and higher-quality analysis
-  - Single filing.obj() call provides both XBRL statements and section text
+  - use_local_storage: disk cache, ~5s first fetch → ~0s in-process
+  - _filing_cache / _tenk_cache / _text_cache / _financials_cache: module-level in-memory
+    caches that persist across Streamlit reruns within the same session
+  - extract_financials() populates financial JSON fields directly from XBRL DataFrames,
+    so Claude only handles qualitative analysis (smaller prompt + smaller output)
 """
 
 import os
+import re
 from datetime import datetime
 
+import pandas as pd
 from edgar import Company, get_by_accession_number, set_identity, use_local_storage
 
-# SEC-required identity (must be set before any request)
+# SEC-required identity
 _identity = os.getenv("EDGAR_IDENTITY", "FinancialReportGenerator reports@example.com")
 set_identity(_identity)
 
-# Cache filings to disk — huge perf win: re-fetches go from ~5s to ~0s
+# Cache filings to disk — huge win: re-fetches go from ~5s to ~0s in-process
 use_local_storage(True)
 
 MAX_CHARS = 400_000  # fallback cap for non-TenK path
 
-# Markers used to locate financial statements in raw markdown (fallback path only)
 _FIN_MARKERS = [
     "item 8.",
     "item 8 ",
@@ -38,14 +41,14 @@ _FIN_MARKERS = [
     "consolidated statements of cash flows",
 ]
 
-# Max chars per qualitative section (keeps total well within Claude's context)
+# Max chars per qualitative section sent to Claude
 _SECTION_MAX = 80_000
 
-# Module-level caches — persist across Streamlit reruns in the same process/session.
-# _filing_cache: avoids the ~4.5s re-fetch from EDGAR for the same accession number.
-# _text_cache:   avoids re-parsing TenK sections on repeat "Generate Report" clicks.
-_filing_cache: dict = {}
-_text_cache:   dict = {}
+# Module-level caches — persist for the lifetime of the process / Streamlit session
+_filing_cache:     dict = {}
+_tenk_cache:       dict = {}
+_text_cache:       dict = {}
+_financials_cache: dict = {}
 
 
 # ---------------------------------------------------------------------------
@@ -74,7 +77,6 @@ def search_filings(ticker: str) -> list[dict]:
 
     results = []
     for filing in recent:
-        # period_of_report is a string like "2025-09-27"; filing_date is datetime.date
         period_of_report = filing.period_of_report or ""
         filing_date      = filing.filing_date
 
@@ -88,10 +90,7 @@ def search_filings(ticker: str) -> list[dict]:
             period_fmt = "Unknown"
             fy         = ""
 
-        if filing_date:
-            filed_fmt = filing_date.strftime("%b %Y")
-        else:
-            filed_fmt = "Unknown"
+        filed_fmt = filing_date.strftime("%b %Y") if filing_date else "Unknown"
 
         label = f"FY {fy}  —  Year ended {period_fmt}" if fy else period_fmt
         if filed_fmt != "Unknown":
@@ -113,39 +112,27 @@ def search_filings(ticker: str) -> list[dict]:
 
 
 def extract_filing_text(accession_number: str) -> str:
-    """Return filing content optimised for Claude analysis.
+    """Return qualitative filing content for Claude (XBRL + targeted sections).
 
-    Fast path (TenK): assembles XBRL financials + targeted qualitative sections
-    (Business, Risk Factors, MD&A, Governance) — ~120K chars total.
+    The XBRL block is included as a fallback in case extract_financials() fails.
+    When pre_financials are passed to analyze_10k(), that function strips the
+    XBRL block before sending to Claude so tokens aren't wasted.
 
-    Fallback path: full markdown, truncated to MAX_CHARS with financial-statement
-    splicing to ensure financials are always included.
-
-    Both the filing object and the extracted text are cached in memory for the
-    lifetime of the process, so repeat calls are instant.
+    Fast path: TenK structured sections (~120K chars).
+    Fallback: full markdown truncated to MAX_CHARS.
     """
     if accession_number in _text_cache:
         return _text_cache[accession_number]
 
-    if accession_number in _filing_cache:
-        filing = _filing_cache[accession_number]
-    else:
-        try:
-            filing = get_by_accession_number(accession_number)
-        except Exception as exc:
-            raise ValueError(
-                f"Could not retrieve filing '{accession_number}' from SEC EDGAR: {exc}"
-            ) from exc
-        if filing is None:
-            raise ValueError(f"Filing '{accession_number}' not found in SEC EDGAR.")
-        _filing_cache[accession_number] = filing
+    filing = _get_filing(accession_number)
+    tenk   = _get_tenk(accession_number, filing)
 
     # Fast path: TenK structured extraction
-    text = _extract_tenk_text(filing)
+    text = _extract_tenk_text(tenk) if tenk else ""
 
     if not text:
         # Fallback: full markdown with XBRL prepended
-        xbrl_block = _extract_xbrl_block_from_filing(filing)
+        xbrl_block = _extract_xbrl_from_tenk(tenk) if tenk else _extract_xbrl_from_filing(filing)
         body = ""
         try:
             body = filing.markdown() or ""
@@ -165,65 +152,246 @@ def extract_filing_text(accession_number: str) -> str:
     return text
 
 
+def extract_financials(accession_number: str) -> dict:
+    """Extract all financial metrics from XBRL DataFrames.
+
+    Returns a dict of pre-formatted display strings matching the financial
+    fields in the JSON report template.  Falls back gracefully — any field
+    that can't be extracted is simply omitted (caller fills with N/A).
+
+    This eliminates the need for Claude to extract financial figures,
+    reducing both input tokens (no XBRL in prompt) and output tokens
+    (no financial JSON fields to generate).
+    """
+    if accession_number in _financials_cache:
+        return _financials_cache[accession_number]
+
+    filing = _get_filing(accession_number)
+    tenk   = _get_tenk(accession_number, filing)
+
+    if not tenk:
+        return {}
+
+    out: dict = {}
+
+    try:
+        # ── Income Statement ────────────────────────────────────────────────
+        is_df = tenk.income_statement.to_dataframe()
+        dcols = _date_cols(is_df)
+        if dcols:
+            cur  = dcols[0]
+            prev = dcols[1] if len(dcols) > 1 else None
+            yr3  = dcols[2] if len(dcols) > 2 else None
+
+            rev   = _val(is_df, cur,  label="net sales",   concepts=["Revenue"])
+            rev_p = _val(is_df, prev, label="net sales",   concepts=["Revenue"]) if prev else None
+            rev_3 = _val(is_df, yr3,  label="net sales",   concepts=["Revenue"]) if yr3  else None
+            gp    = _val(is_df, cur,  label="gross margin", concepts=["GrossProfit"])
+            oi    = _val(is_df, cur,  label="operating income", concepts=["OperatingIncomeLoss"])
+            ni    = _val(is_df, cur,  label="net income",   concepts=["NetIncome"])
+            ni_p  = _val(is_df, prev, label="net income",   concepts=["NetIncome"]) if prev else None
+            eps_d   = _val(is_df, cur,  label="diluted (in dollars per share)")
+            eps_d_p = _val(is_df, prev, label="diluted (in dollars per share)") if prev else None
+
+            if rev:           out["revenue"]           = _fmt(rev)
+            if rev and rev_p: out["revenue_growth_yoy"] = _pct((rev - rev_p) / abs(rev_p))
+            if gp:            out["gross_profit"]       = _fmt(gp)
+            if gp and rev:    out["gross_margin"]       = _pct(gp / rev)
+            if oi:            out["operating_income"]   = _fmt(oi)
+            if oi and rev:    out["operating_margin"]   = _pct(oi / rev)
+            if ni:            out["net_income"]         = _fmt(ni)
+            if ni and rev:    out["net_margin"]         = _pct(ni / rev)
+            if eps_d is not None:
+                out["eps_diluted"] = f"${eps_d:.2f}"
+            if eps_d is not None and eps_d_p:
+                out["eps_growth_yoy"] = _pct((eps_d - eps_d_p) / abs(eps_d_p))
+            if rev and rev_3:
+                out["revenue_cagr_3yr"] = _pct((rev / rev_3) ** 0.5 - 1)
+    except Exception:
+        pass
+
+    try:
+        # ── Cash Flow Statement ─────────────────────────────────────────────
+        cf_df = tenk.cash_flow_statement.to_dataframe()
+        dcols_cf = _date_cols(cf_df)
+        if dcols_cf:
+            cfc = dcols_cf[0]
+            ocf    = _val(cf_df, cfc, label="cash generated by operating activities")
+            capex  = _val(cf_df, cfc, label="payments for acquisition of property",
+                          concepts=["CapitalExpenses"])
+            da     = _val(cf_df, cfc, label="depreciation and amortization",
+                          concepts=["DepreciationExpense"])
+            divs   = _val(cf_df, cfc, label="payments for dividends")
+            buybacks = _val(cf_df, cfc, label="repurchases of common stock")
+
+            if ocf:   out["operating_cash_flow"] = _fmt(ocf)
+            if capex: out["capex"]               = _fmt(capex)
+            if divs:  out["dividends_paid"]      = _fmt(divs)
+            if buybacks: out["share_repurchases"] = _fmt(buybacks)
+
+            if ocf and capex:
+                fcf = ocf - capex
+                out["free_cash_flow"] = _fmt(fcf)
+                rev = out.get("revenue")
+                ni  = out.get("net_income")
+                # Re-fetch raw values for ratio calculation
+                rev_raw = _val(tenk.income_statement.to_dataframe(),
+                               _date_cols(tenk.income_statement.to_dataframe())[0],
+                               label="net sales", concepts=["Revenue"])
+                ni_raw  = _val(tenk.income_statement.to_dataframe(),
+                               _date_cols(tenk.income_statement.to_dataframe())[0],
+                               label="net income", concepts=["NetIncome"])
+                if rev_raw: out["fcf_margin"]      = _pct(fcf / rev_raw)
+                if ni_raw and ni_raw != 0:
+                    out["fcf_conversion"] = _pct(fcf / ni_raw)
+
+            # EBITDA = Operating Income + D&A
+            oi_raw = _val(tenk.income_statement.to_dataframe(),
+                          _date_cols(tenk.income_statement.to_dataframe())[0],
+                          label="operating income", concepts=["OperatingIncomeLoss"])
+            rev_raw = _val(tenk.income_statement.to_dataframe(),
+                           _date_cols(tenk.income_statement.to_dataframe())[0],
+                           label="net sales", concepts=["Revenue"])
+            if oi_raw and da:
+                ebitda = oi_raw + da
+                out["ebitda"] = _fmt(ebitda)
+                if rev_raw: out["ebitda_margin"] = _pct(ebitda / rev_raw)
+    except Exception:
+        pass
+
+    try:
+        # ── Balance Sheet ───────────────────────────────────────────────────
+        bs_df = tenk.balance_sheet.to_dataframe()
+        dcols_bs = _date_cols(bs_df)
+        if dcols_bs:
+            bsc = dcols_bs[0]
+            cash      = _val(bs_df, bsc, label="cash and cash equivalents")
+            assets    = _val(bs_df, bsc, label="total assets",              concepts=["Assets"])
+            equity    = _val(bs_df, bsc, label="total shareholders' equity", concepts=["AllEquityBalance"])
+            cur_assets = _val(bs_df, bsc, label="total current assets",     concepts=["CurrentAssetsTotal"])
+            cur_liab   = _val(bs_df, bsc, label="total current liabilities", concepts=["CurrentLiabilitiesTotal"])
+
+            # Total debt: sum all ShortTermDebt + LongTermDebt rows (non-dimension)
+            nd = bs_df[bs_df["dimension"] == False] if "dimension" in bs_df.columns else bs_df
+            debt_rows  = nd[nd["standard_concept"].isin(["ShortTermDebt", "LongTermDebt"])]
+            total_debt = float(debt_rows[bsc].sum()) if not debt_rows.empty else None
+
+            if cash:       out["cash_and_equivalents"] = _fmt(cash)
+            if assets:     out["total_assets"]          = _fmt(assets)
+            if equity:     out["shareholders_equity"]   = _fmt(equity)
+            if total_debt: out["total_debt"]            = _fmt(total_debt)
+
+            if total_debt and cash:
+                nd_val = total_debt - cash
+                out["net_debt_cash"] = (
+                    f"Net Cash ${abs(nd_val)/1e9:.1f}B" if nd_val < 0
+                    else f"Net Debt ${nd_val/1e9:.1f}B"
+                )
+
+            if cur_assets and cur_liab and cur_liab != 0:
+                out["current_ratio"] = f"{cur_assets / cur_liab:.2f}x"
+
+            if total_debt and equity and equity != 0:
+                out["debt_to_equity"] = f"{total_debt / abs(equity):.2f}x"
+
+            ni_raw = _val(tenk.income_statement.to_dataframe(),
+                          _date_cols(tenk.income_statement.to_dataframe())[0],
+                          label="net income", concepts=["NetIncome"])
+            if ni_raw and equity and equity != 0:
+                out["return_on_equity"] = _pct(ni_raw / abs(equity))
+            if ni_raw and assets:
+                out["return_on_assets"] = _pct(ni_raw / assets)
+    except Exception:
+        pass
+
+    try:
+        # ── Valuation (market-price-dependent) ─────────────────────────────
+        fm = tenk.financials.get_financial_metrics()
+        shares_d = fm.get("shares_outstanding_diluted")
+        if shares_d:
+            out["shares_outstanding"] = f"{shares_d / 1e6:,.0f}M shares (diluted)"
+        out["market_cap_note"] = "Requires current market price — not in 10-K"
+        out["pe_ratio"]        = "N/A — requires current market price"
+        out["ev_ebitda"]       = "N/A — requires current market price"
+        out["ev_revenue"]      = "N/A — requires current market price"
+        out["price_to_fcf"]    = "N/A — requires current market price"
+        out["price_to_book"]   = "N/A — requires current market price"
+        out["dividend_yield"]  = "N/A — requires current market price"
+    except Exception:
+        pass
+
+    _financials_cache[accession_number] = out
+    return out
+
+
 # ---------------------------------------------------------------------------
-# TenK structured extraction (fast path)
+# Internal: caching helpers
 # ---------------------------------------------------------------------------
 
-def _extract_tenk_text(filing) -> str:
-    """Use filing.obj() (TenK) to extract XBRL statements + targeted sections.
-    Returns empty string if TenK is unavailable (non-standard filer, error).
-    """
+def _get_filing(accession_number: str):
+    if accession_number in _filing_cache:
+        return _filing_cache[accession_number]
+    try:
+        filing = get_by_accession_number(accession_number)
+    except Exception as exc:
+        raise ValueError(
+            f"Could not retrieve filing '{accession_number}' from SEC EDGAR: {exc}"
+        ) from exc
+    if filing is None:
+        raise ValueError(f"Filing '{accession_number}' not found in SEC EDGAR.")
+    _filing_cache[accession_number] = filing
+    return filing
+
+
+def _get_tenk(accession_number: str, filing):
+    if accession_number in _tenk_cache:
+        return _tenk_cache[accession_number]
     try:
         tenk = filing.obj()
-        if tenk is None:
-            return ""
     except Exception:
+        tenk = None
+    _tenk_cache[accession_number] = tenk
+    return tenk
+
+
+# ---------------------------------------------------------------------------
+# Internal: TenK text extraction (fast path)
+# ---------------------------------------------------------------------------
+
+def _extract_tenk_text(tenk) -> str:
+    """XBRL block + targeted qualitative sections from TenK object."""
+    if tenk is None:
         return ""
 
-    # XBRL financial statements (exact numbers, directly from TenK)
     xbrl_block = _extract_xbrl_from_tenk(tenk)
 
-    # Targeted qualitative sections — only what Claude actually needs
     section_specs = [
-        ("business",                      "ITEM 1 — BUSINESS"),
-        ("risk_factors",                  "ITEM 1A — RISK FACTORS"),
-        ("management_discussion",         "ITEM 7 — MD&A"),
+        ("business",                          "ITEM 1 — BUSINESS"),
+        ("risk_factors",                      "ITEM 1A — RISK FACTORS"),
+        ("management_discussion",             "ITEM 7 — MD&A"),
         ("directors_officers_and_governance", "ITEM 10 — DIRECTORS, OFFICERS & GOVERNANCE"),
     ]
-
-    section_parts = []
-    for attr, label in section_specs:
-        try:
-            content = getattr(tenk, attr, None)
-            if content and isinstance(content, str) and len(content) > 200:
-                # Cap each section individually so no single item dominates
-                section_parts.append(f"=== {label} ===\n{content[:_SECTION_MAX]}")
-        except Exception:
-            continue
-
-    if not xbrl_block and not section_parts:
-        return ""
 
     parts = []
     if xbrl_block:
         parts.append(xbrl_block)
-    parts.extend(section_parts)
+
+    for attr, label in section_specs:
+        try:
+            content = getattr(tenk, attr, None)
+            if content and isinstance(content, str) and len(content) > 200:
+                parts.append(f"=== {label} ===\n{content[:_SECTION_MAX]}")
+        except Exception:
+            continue
+
     return "\n\n".join(parts)
 
 
 def _extract_xbrl_from_tenk(tenk) -> str:
-    """Render XBRL financial statements directly from the TenK object.
-    TenK exposes income_statement, balance_sheet, cash_flow_statement as
-    Statement objects — no separate xbrl() call required.
-    """
-    statement_attrs = [
-        ("income_statement",    "INCOME STATEMENT"),
-        ("balance_sheet",       "BALANCE SHEET"),
-        ("cash_flow_statement", "CASH FLOW STATEMENT"),
-    ]
-
+    if tenk is None:
+        return ""
     sections = []
-    for attr, _label in statement_attrs:
+    for attr in ("income_statement", "balance_sheet", "cash_flow_statement"):
         try:
             stmt = getattr(tenk, attr, None)
             if stmt:
@@ -232,80 +400,129 @@ def _extract_xbrl_from_tenk(tenk) -> str:
                     sections.append(rendered)
         except Exception:
             continue
-
     if not sections:
         return ""
-
     header = (
         "=== VERIFIED XBRL FINANCIALS ===\n"
-        "Exact figures extracted from the filing's structured XBRL data. "
-        "Use these numbers verbatim for all financial metrics.\n"
+        "Exact figures from structured XBRL data — included as reference.\n"
     )
     return header + "\n\n".join(sections) + "\n=== END XBRL FINANCIALS ==="
 
 
-# ---------------------------------------------------------------------------
-# Fallback XBRL extraction (used when TenK is unavailable)
-# ---------------------------------------------------------------------------
-
-def _extract_xbrl_block_from_filing(filing) -> str:
-    """Fallback: extract XBRL via filing.xbrl() when filing.obj() is unavailable."""
+def _extract_xbrl_from_filing(filing) -> str:
+    """Fallback when TenK is unavailable."""
     try:
         xbrl = filing.xbrl()
         if xbrl is None:
             return ""
     except Exception:
         return ""
-
     sections = []
     for stmt_type in ("IncomeStatement", "BalanceSheet", "CashFlowStatement"):
         try:
             meta = xbrl.get_statement_by_type(stmt_type)
             if not meta:
                 continue
-            role = meta.get("role")
-            rendered = xbrl.render_statement(role)
+            rendered = xbrl.render_statement(meta.get("role"))
             if rendered:
                 sections.append(str(rendered))
         except Exception:
             continue
-
     if not sections:
         return ""
-
     header = (
         "=== VERIFIED XBRL FINANCIALS ===\n"
-        "Exact figures extracted from the filing's structured XBRL data. "
-        "Use these numbers verbatim for all financial metrics.\n"
+        "Exact figures from structured XBRL data — included as reference.\n"
     )
     return header + "\n\n".join(sections) + "\n=== END XBRL FINANCIALS ==="
 
 
 # ---------------------------------------------------------------------------
-# Markdown fallback truncation
+# Internal: DataFrame helpers
+# ---------------------------------------------------------------------------
+
+_DATE_PAT = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _date_cols(df: pd.DataFrame) -> list[str]:
+    """Return date-like column names sorted descending (most recent first)."""
+    cols = [c for c in df.columns if _DATE_PAT.match(str(c))]
+    return sorted(cols, reverse=True)
+
+
+def _val(df: pd.DataFrame, col, label: str = None,
+         concepts: list[str] = None) -> float | None:
+    """Find first matching non-dimension numeric value in a DataFrame column.
+
+    Searches by standard_concept first (exact match), then by label (substring).
+    Skips dimension/breakdown rows to avoid double-counting segment data.
+    """
+    if col is None or col not in df.columns:
+        return None
+
+    nd = df[df["dimension"] == False] if "dimension" in df.columns else df
+
+    if concepts:
+        for c in concepts:
+            mask = nd.get("standard_concept", pd.Series(dtype=str)).astype(str) \
+                     .str.lower() == c.lower()
+            sub = nd.loc[mask, col].dropna()
+            if not sub.empty:
+                try:
+                    return float(sub.iloc[0])
+                except (ValueError, TypeError):
+                    pass
+
+    if label:
+        mask = (nd.get("label", pd.Series(dtype=str))
+                  .astype(str).str.lower()
+                  .str.contains(label.lower(), na=False, regex=False))
+        sub = nd.loc[mask, col].dropna()
+        if not sub.empty:
+            try:
+                return float(sub.iloc[0])
+            except (ValueError, TypeError):
+                pass
+
+    return None
+
+
+def _fmt(v: float) -> str:
+    """Format a raw dollar float as a human-readable string."""
+    if v is None:
+        return "N/A — not disclosed"
+    a = abs(v)
+    sign = "-" if v < 0 else ""
+    if a >= 1e12:
+        return f"{sign}${a / 1e12:.2f}T"
+    if a >= 1e9:
+        return f"{sign}${a / 1e9:.2f}B"
+    if a >= 1e6:
+        return f"{sign}${a / 1e6:.1f}M"
+    return f"{sign}${a:,.0f}"
+
+
+def _pct(v: float) -> str:
+    """Format a ratio as a percentage string with sign."""
+    if v is None:
+        return "N/A"
+    sign = "+" if v >= 0 else ""
+    return f"{sign}{v * 100:.1f}%"
+
+
+# ---------------------------------------------------------------------------
+# Internal: markdown fallback truncation
 # ---------------------------------------------------------------------------
 
 def _truncate(text: str, max_chars: int = MAX_CHARS) -> str:
-    """Return up to max_chars of the filing, always including the financial
-    statements section even when it appears deep in a large document.
-
-    Strategy:
-    1. If text fits within max_chars, return it as-is.
-    2. Locate the financial statements section using common section headers.
-    3. Allocate the first 40% of the budget to front matter and the remaining
-       60% starting from the financial statements section.
-    4. If no financial section is found, fall back to simple head-truncation.
-    """
     if len(text) <= max_chars:
         return text
 
     text_lower = text.lower()
-
     fin_start = -1
     for marker in _FIN_MARKERS:
         idx = text_lower.find(marker)
-        min_pos = len(text) // 20  # skip table-of-contents hits in first 5%
-        if idx > min_pos:
+        if idx > len(text) // 20:
             fin_start = max(0, idx - 300)
             break
 
@@ -314,7 +531,6 @@ def _truncate(text: str, max_chars: int = MAX_CHARS) -> str:
         fin_budget   = max_chars - front_budget
         front_text   = text[:front_budget]
         fin_text     = text[fin_start : fin_start + fin_budget]
-
         if fin_start > front_budget:
             skipped = fin_start - front_budget
             return (

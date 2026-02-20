@@ -13,7 +13,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from claude_analyzer import analyze_10k
-from edgar_fetcher import extract_filing_text, search_filings
+from edgar_fetcher import extract_filing_text, extract_financials, search_filings
 from pdf_generator import generate_pdf
 
 load_dotenv()
@@ -353,11 +353,16 @@ with st.sidebar:
                         st.write("📥 Extracting 10-K filing text…")
                         text = extract_filing_text(selected["accession_id"])
 
-                        st.write(f"🤖 Analyzing {len(text):,} characters with Claude Sonnet…")
+                        st.write("📊 Pre-extracting financial metrics from XBRL…")
+                        pre_financials = extract_financials(selected["accession_id"])
+
+                        mode = "qualitative-only" if len(pre_financials) >= 5 else "full"
+                        st.write(f"🤖 Analyzing {len(text):,} chars with Claude Sonnet ({mode} mode)…")
                         report = analyze_10k(
                             ticker=st.session_state.search_ticker,
                             filing_text=text,
                             period=period_display,
+                            pre_financials=pre_financials,
                         )
                         st.session_state.report_data   = report
                         st.session_state.report_period = selected["accession_id"]
