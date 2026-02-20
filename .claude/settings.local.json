@@ -4,7 +4,17 @@
       "Bash(python -c:*)",
       "Bash(streamlit run:*)",
       "Bash(python3:*)",
-      "Bash(/Users/kiangolshan/Documents/Dev/financial-report-generator/edgar_fetcher.py:*)"
+      "Bash(/Users/kiangolshan/Documents/Dev/financial-report-generator/edgar_fetcher.py:*)",
+      "WebFetch(domain:pypi.org)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:dgunning.github.io)",
+      "WebFetch(domain:api.github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:edgartools.readthedocs.io)",
+      "WebSearch",
+      "WebFetch(domain:www.edgartools.io)",
+      "Bash(/Users/kiangolshan/Documents/Dev/financial-report-generator/CLAUDE.md:*)",
+      "Bash(pip install:*)"
     ]
   }
 }
