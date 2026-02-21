@@ -15,6 +15,7 @@ load_dotenv()
 
 MODEL = "claude-sonnet-4-6"
 MAX_TOKENS = 10000
+MAX_TOKENS_10Q = 6000
 
 # ---------------------------------------------------------------------------
 # JSON template embedded in the prompt  (avoids output_config schema limits)

@@ -14,7 +14,8 @@
       "WebSearch",
       "WebFetch(domain:www.edgartools.io)",
       "Bash(/Users/kiangolshan/Documents/Dev/financial-report-generator/CLAUDE.md:*)",
-      "Bash(pip install:*)"
+      "Bash(pip install:*)",
+      "Bash(pkill:*)"
     ]
   }
 }

@@ -191,7 +191,7 @@ def extract_financials(accession_number: str, ticker: str = "",
     When ticker + period_str are provided, fetches the closing price at fiscal
     year-end via yfinance and computes market-cap-based valuation multiples.
     """
-    cache_key = f"{accession_number}_{form_type}"
+    cache_key = f"{accession_number}_{ticker}_{period_str}"
     if cache_key in _financials_cache:
         return _financials_cache[cache_key]
 
