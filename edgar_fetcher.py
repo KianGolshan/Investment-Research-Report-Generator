@@ -15,7 +15,7 @@ Performance features:
 
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pandas as pd
 from edgar import Company, get_by_accession_number, set_identity, use_local_storage
@@ -41,8 +41,15 @@ _FIN_MARKERS = [
     "consolidated statements of cash flows",
 ]
 
-# Max chars per qualitative section sent to Claude
-_SECTION_MAX = 80_000
+# Per-section char caps for qualitative text sent to Claude
+# Tuned to capture useful content while cutting boilerplate padding
+# Total max: ~83K chars ≈ 20.75K tokens (vs old 320K / 80K tokens → ~74% reduction)
+_SECTION_CAPS = {
+    "business":                          20_000,   # Item 1  — overview, segments, products
+    "risk_factors":                      25_000,   # Item 1A — key disclosed risks
+    "management_discussion":             30_000,   # Item 7  — MD&A: most financially dense
+    "directors_officers_and_governance":  8_000,   # Item 10 — governance / board / comp
+}
 
 # Module-level caches — persist for the lifetime of the process / Streamlit session
 _filing_cache:     dict = {}
@@ -174,16 +181,15 @@ def extract_filing_text(accession_number: str, form_type: str = "10-K") -> str:
     return text
 
 
-def extract_financials(accession_number: str, form_type: str = "10-K") -> dict:
-    """Extract all financial metrics from XBRL DataFrames.
+def extract_financials(accession_number: str, ticker: str = "",
+                       period_str: str = "") -> dict:
+    """Extract all financial metrics from XBRL DataFrames + historical share price.
 
-    Returns a dict of pre-formatted display strings matching the financial
-    fields in the JSON report template.  Falls back gracefully — any field
-    that can't be extracted is simply omitted (caller fills with N/A).
+    Uses a shared `raw` dict to carry float values across income/CF/BS/valuation
+    blocks, avoiding redundant DataFrame lookups.
 
-    This eliminates the need for Claude to extract financial figures,
-    reducing both input tokens (no XBRL in prompt) and output tokens
-    (no financial JSON fields to generate).
+    When ticker + period_str are provided, fetches the closing price at fiscal
+    year-end via yfinance and computes market-cap-based valuation multiples.
     """
     cache_key = f"{accession_number}_{form_type}"
     if cache_key in _financials_cache:
@@ -195,7 +201,16 @@ def extract_financials(accession_number: str, form_type: str = "10-K") -> dict:
     if not tenk:
         return {}
 
-    out: dict = {}
+    out: dict = {}   # formatted display strings
+    raw: dict = {}   # raw floats for cross-block calculations
+
+    # Parse fiscal year-end date for price lookup
+    period_date = None
+    if period_str:
+        try:
+            period_date = datetime.strptime(period_str, "%Y%m%d").date()
+        except (ValueError, TypeError):
+            pass
 
     try:
         # ── Income Statement ────────────────────────────────────────────────
@@ -206,30 +221,26 @@ def extract_financials(accession_number: str, form_type: str = "10-K") -> dict:
             prev = dcols[1] if len(dcols) > 1 else None
             yr3  = dcols[2] if len(dcols) > 2 else None
 
-            rev   = _val(is_df, cur,  label="net sales",   concepts=["Revenue"])
-            rev_p = _val(is_df, prev, label="net sales",   concepts=["Revenue"]) if prev else None
-            rev_3 = _val(is_df, yr3,  label="net sales",   concepts=["Revenue"]) if yr3  else None
-            gp    = _val(is_df, cur,  label="gross margin", concepts=["GrossProfit"])
-            oi    = _val(is_df, cur,  label="operating income", concepts=["OperatingIncomeLoss"])
-            ni    = _val(is_df, cur,  label="net income",   concepts=["NetIncome"])
-            ni_p  = _val(is_df, prev, label="net income",   concepts=["NetIncome"]) if prev else None
-            eps_d   = _val(is_df, cur,  label="diluted (in dollars per share)")
-            eps_d_p = _val(is_df, prev, label="diluted (in dollars per share)") if prev else None
+            raw["rev"]     = _val(is_df, cur,  label="net sales",   concepts=["Revenue"])
+            raw["rev_p"]   = _val(is_df, prev, label="net sales",   concepts=["Revenue"]) if prev else None
+            raw["rev_3"]   = _val(is_df, yr3,  label="net sales",   concepts=["Revenue"]) if yr3  else None
+            raw["gp"]      = _val(is_df, cur,  label="gross margin", concepts=["GrossProfit"])
+            raw["oi"]      = _val(is_df, cur,  label="operating income", concepts=["OperatingIncomeLoss"])
+            raw["ni"]      = _val(is_df, cur,  label="net income",   concepts=["NetIncome"])
+            raw["eps_d"]   = _val(is_df, cur,  label="diluted (in dollars per share)")
+            raw["eps_d_p"] = _val(is_df, prev, label="diluted (in dollars per share)") if prev else None
 
-            if rev:           out["revenue"]           = _fmt(rev)
-            if rev and rev_p: out["revenue_growth_yoy"] = _pct((rev - rev_p) / abs(rev_p))
-            if gp:            out["gross_profit"]       = _fmt(gp)
-            if gp and rev:    out["gross_margin"]       = _pct(gp / rev)
-            if oi:            out["operating_income"]   = _fmt(oi)
-            if oi and rev:    out["operating_margin"]   = _pct(oi / rev)
-            if ni:            out["net_income"]         = _fmt(ni)
-            if ni and rev:    out["net_margin"]         = _pct(ni / rev)
-            if eps_d is not None:
-                out["eps_diluted"] = f"${eps_d:.2f}"
-            if eps_d is not None and eps_d_p:
-                out["eps_growth_yoy"] = _pct((eps_d - eps_d_p) / abs(eps_d_p))
-            if form_type == "10-K" and rev and rev_3:
-                out["revenue_cagr_3yr"] = _pct((rev / rev_3) ** 0.5 - 1)
+            if raw["rev"]:                              out["revenue"]           = _fmt(raw["rev"])
+            if raw["rev"] and raw["rev_p"]:             out["revenue_growth_yoy"] = _pct((raw["rev"] - raw["rev_p"]) / abs(raw["rev_p"]))
+            if raw["gp"]:                               out["gross_profit"]       = _fmt(raw["gp"])
+            if raw["gp"] and raw["rev"]:                out["gross_margin"]       = _pct(raw["gp"] / raw["rev"])
+            if raw["oi"]:                               out["operating_income"]   = _fmt(raw["oi"])
+            if raw["oi"] and raw["rev"]:                out["operating_margin"]   = _pct(raw["oi"] / raw["rev"])
+            if raw["ni"]:                               out["net_income"]         = _fmt(raw["ni"])
+            if raw["ni"] and raw["rev"]:                out["net_margin"]         = _pct(raw["ni"] / raw["rev"])
+            if raw["eps_d"] is not None:                out["eps_diluted"]        = f"${raw['eps_d']:.2f}"
+            if raw["eps_d"] and raw["eps_d_p"]:         out["eps_growth_yoy"]     = _pct((raw["eps_d"] - raw["eps_d_p"]) / abs(raw["eps_d_p"]))
+            if raw["rev"] and raw["rev_3"]:             out["revenue_cagr_3yr"]   = _pct((raw["rev"] / raw["rev_3"]) ** 0.5 - 1)
     except Exception:
         pass
 
@@ -239,46 +250,30 @@ def extract_financials(accession_number: str, form_type: str = "10-K") -> dict:
         dcols_cf = _date_cols(cf_df)
         if dcols_cf:
             cfc = dcols_cf[0]
-            ocf    = _val(cf_df, cfc, label="cash generated by operating activities")
-            capex  = _val(cf_df, cfc, label="payments for acquisition of property",
-                          concepts=["CapitalExpenses"])
-            da     = _val(cf_df, cfc, label="depreciation and amortization",
-                          concepts=["DepreciationExpense"])
-            divs   = _val(cf_df, cfc, label="payments for dividends")
-            buybacks = _val(cf_df, cfc, label="repurchases of common stock")
+            raw["ocf"]      = _val(cf_df, cfc, label="cash generated by operating activities")
+            raw["capex"]    = _val(cf_df, cfc, label="payments for acquisition of property",
+                                   concepts=["CapitalExpenses"])
+            raw["da"]       = _val(cf_df, cfc, label="depreciation and amortization",
+                                   concepts=["DepreciationExpense"])
+            raw["divs"]     = _val(cf_df, cfc, label="payments for dividends")
+            raw["buybacks"] = _val(cf_df, cfc, label="repurchases of common stock")
 
-            if ocf:   out["operating_cash_flow"] = _fmt(ocf)
-            if capex: out["capex"]               = _fmt(capex)
-            if divs:  out["dividends_paid"]      = _fmt(divs)
-            if buybacks: out["share_repurchases"] = _fmt(buybacks)
+            if raw["ocf"]:      out["operating_cash_flow"] = _fmt(raw["ocf"])
+            if raw["capex"]:    out["capex"]               = _fmt(raw["capex"])
+            if raw["divs"]:     out["dividends_paid"]      = _fmt(raw["divs"])
+            if raw["buybacks"]: out["share_repurchases"]   = _fmt(raw["buybacks"])
 
-            if ocf and capex:
-                fcf = ocf - capex
-                out["free_cash_flow"] = _fmt(fcf)
-                rev = out.get("revenue")
-                ni  = out.get("net_income")
-                # Re-fetch raw values for ratio calculation
-                rev_raw = _val(tenk.income_statement.to_dataframe(),
-                               _date_cols(tenk.income_statement.to_dataframe())[0],
-                               label="net sales", concepts=["Revenue"])
-                ni_raw  = _val(tenk.income_statement.to_dataframe(),
-                               _date_cols(tenk.income_statement.to_dataframe())[0],
-                               label="net income", concepts=["NetIncome"])
-                if rev_raw: out["fcf_margin"]      = _pct(fcf / rev_raw)
-                if ni_raw and ni_raw != 0:
-                    out["fcf_conversion"] = _pct(fcf / ni_raw)
+            if raw.get("ocf") and raw.get("capex"):
+                raw["fcf"] = raw["ocf"] - raw["capex"]
+                out["free_cash_flow"] = _fmt(raw["fcf"])
+                if raw.get("rev"):               out["fcf_margin"]    = _pct(raw["fcf"] / raw["rev"])
+                if raw.get("ni") and raw["ni"]:  out["fcf_conversion"] = _pct(raw["fcf"] / raw["ni"])
 
             # EBITDA = Operating Income + D&A
-            oi_raw = _val(tenk.income_statement.to_dataframe(),
-                          _date_cols(tenk.income_statement.to_dataframe())[0],
-                          label="operating income", concepts=["OperatingIncomeLoss"])
-            rev_raw = _val(tenk.income_statement.to_dataframe(),
-                           _date_cols(tenk.income_statement.to_dataframe())[0],
-                           label="net sales", concepts=["Revenue"])
-            if oi_raw and da:
-                ebitda = oi_raw + da
-                out["ebitda"] = _fmt(ebitda)
-                if rev_raw: out["ebitda_margin"] = _pct(ebitda / rev_raw)
+            if raw.get("oi") and raw.get("da"):
+                raw["ebitda"] = raw["oi"] + raw["da"]
+                out["ebitda"] = _fmt(raw["ebitda"])
+                if raw.get("rev"): out["ebitda_margin"] = _pct(raw["ebitda"] / raw["rev"])
     except Exception:
         pass
 
@@ -288,63 +283,113 @@ def extract_financials(accession_number: str, form_type: str = "10-K") -> dict:
         dcols_bs = _date_cols(bs_df)
         if dcols_bs:
             bsc = dcols_bs[0]
-            cash      = _val(bs_df, bsc, label="cash and cash equivalents")
-            assets    = _val(bs_df, bsc, label="total assets",              concepts=["Assets"])
-            equity    = _val(bs_df, bsc, label="total shareholders' equity", concepts=["AllEquityBalance"])
-            cur_assets = _val(bs_df, bsc, label="total current assets",     concepts=["CurrentAssetsTotal"])
-            cur_liab   = _val(bs_df, bsc, label="total current liabilities", concepts=["CurrentLiabilitiesTotal"])
+            raw["cash"]       = _val(bs_df, bsc, label="cash and cash equivalents")
+            raw["assets"]     = _val(bs_df, bsc, label="total assets",               concepts=["Assets"])
+            raw["equity"]     = _val(bs_df, bsc, label="total shareholders' equity",  concepts=["AllEquityBalance"])
+            raw["cur_assets"] = _val(bs_df, bsc, label="total current assets",        concepts=["CurrentAssetsTotal"])
+            raw["cur_liab"]   = _val(bs_df, bsc, label="total current liabilities",   concepts=["CurrentLiabilitiesTotal"])
 
-            # Total debt: sum all ShortTermDebt + LongTermDebt rows (non-dimension)
             nd = bs_df[bs_df["dimension"] == False] if "dimension" in bs_df.columns else bs_df
-            debt_rows  = nd[nd["standard_concept"].isin(["ShortTermDebt", "LongTermDebt"])]
-            total_debt = float(debt_rows[bsc].sum()) if not debt_rows.empty else None
+            debt_rows = nd[nd["standard_concept"].isin(["ShortTermDebt", "LongTermDebt"])]
+            raw["total_debt"] = float(debt_rows[bsc].sum()) if not debt_rows.empty else None
 
-            if cash:       out["cash_and_equivalents"] = _fmt(cash)
-            if assets:     out["total_assets"]          = _fmt(assets)
-            if equity:     out["shareholders_equity"]   = _fmt(equity)
-            if total_debt: out["total_debt"]            = _fmt(total_debt)
+            if raw["cash"]:        out["cash_and_equivalents"] = _fmt(raw["cash"])
+            if raw["assets"]:      out["total_assets"]          = _fmt(raw["assets"])
+            if raw["equity"]:      out["shareholders_equity"]   = _fmt(raw["equity"])
+            if raw["total_debt"]:  out["total_debt"]            = _fmt(raw["total_debt"])
 
-            if total_debt and cash:
-                nd_val = total_debt - cash
+            if raw.get("total_debt") and raw.get("cash"):
+                raw["net_debt"] = raw["total_debt"] - raw["cash"]
                 out["net_debt_cash"] = (
-                    f"Net Cash ${abs(nd_val)/1e9:.1f}B" if nd_val < 0
-                    else f"Net Debt ${nd_val/1e9:.1f}B"
+                    f"Net Cash ${abs(raw['net_debt'])/1e9:.1f}B" if raw["net_debt"] < 0
+                    else f"Net Debt ${raw['net_debt']/1e9:.1f}B"
                 )
+            else:
+                raw["net_debt"] = 0
 
-            if cur_assets and cur_liab and cur_liab != 0:
-                out["current_ratio"] = f"{cur_assets / cur_liab:.2f}x"
-
-            if total_debt and equity and equity != 0:
-                out["debt_to_equity"] = f"{total_debt / abs(equity):.2f}x"
-
-            ni_raw = _val(tenk.income_statement.to_dataframe(),
-                          _date_cols(tenk.income_statement.to_dataframe())[0],
-                          label="net income", concepts=["NetIncome"])
-            if ni_raw and equity and equity != 0:
-                out["return_on_equity"] = _pct(ni_raw / abs(equity))
-            if ni_raw and assets:
-                out["return_on_assets"] = _pct(ni_raw / assets)
+            if raw.get("cur_assets") and raw.get("cur_liab") and raw["cur_liab"] != 0:
+                out["current_ratio"] = f"{raw['cur_assets'] / raw['cur_liab']:.2f}x"
+            if raw.get("total_debt") and raw.get("equity") and raw["equity"] != 0:
+                out["debt_to_equity"] = f"{raw['total_debt'] / abs(raw['equity']):.2f}x"
+            if raw.get("ni") and raw.get("equity") and raw["equity"] != 0:
+                out["return_on_equity"] = _pct(raw["ni"] / abs(raw["equity"]))
+            if raw.get("ni") and raw.get("assets"):
+                out["return_on_assets"] = _pct(raw["ni"] / raw["assets"])
     except Exception:
         pass
 
     try:
-        # ── Valuation (market-price-dependent) ─────────────────────────────
-        fm = tenk.financials.get_financial_metrics()
-        shares_d = fm.get("shares_outstanding_diluted")
-        if shares_d:
-            out["shares_outstanding"] = f"{shares_d / 1e6:,.0f}M shares (diluted)"
-        out["market_cap_note"] = "Requires current market price — not in 10-K"
-        out["pe_ratio"]        = "N/A — requires current market price"
-        out["ev_ebitda"]       = "N/A — requires current market price"
-        out["ev_revenue"]      = "N/A — requires current market price"
-        out["price_to_fcf"]    = "N/A — requires current market price"
-        out["price_to_book"]   = "N/A — requires current market price"
-        out["dividend_yield"]  = "N/A — requires current market price"
+        # ── Valuation (historical price at fiscal year-end) ─────────────────
+        # Pull diluted share count from income statement XBRL DataFrame.
+        # get_financial_metrics() does not exist in edgartools — extract directly.
+        raw["shares_d"] = None
+        try:
+            is_df2 = tenk.income_statement.to_dataframe()
+            dcols2 = _date_cols(is_df2)
+            if dcols2:
+                raw["shares_d"] = _val(
+                    is_df2, dcols2[0],
+                    label="diluted (in shares)",
+                    concepts=["WeightedAverageNumberOfDilutedSharesOutstanding",
+                              "CommonStockSharesOutstanding"],
+                )
+        except Exception:
+            pass
+        if raw["shares_d"]:
+            out["shares_outstanding"] = f"{raw['shares_d'] / 1e6:,.0f}M shares (diluted)"
+
+        price = _get_price_at_date(ticker, period_date) if (ticker and period_date) else None
+
+        if price and raw.get("shares_d"):
+            raw["mkt_cap"] = price * raw["shares_d"]
+            net_debt = raw.get("net_debt") or 0
+            raw["ev"] = raw["mkt_cap"] + net_debt
+
+            out["market_cap_note"] = f"${raw['mkt_cap']/1e9:.1f}B (${price:.2f}/share at {period_date})"
+
+            if raw.get("eps_d") and raw["eps_d"] != 0:
+                out["pe_ratio"] = f"{price / raw['eps_d']:.1f}x"
+            if raw.get("ebitda") and raw["ebitda"] != 0:
+                out["ev_ebitda"] = f"{raw['ev'] / raw['ebitda']:.1f}x"
+            if raw.get("rev") and raw["rev"] != 0:
+                out["ev_revenue"] = f"{raw['ev'] / raw['rev']:.1f}x"
+            if raw.get("fcf") and raw["fcf"] > 0:
+                out["price_to_fcf"] = f"{raw['mkt_cap'] / raw['fcf']:.1f}x"
+            if raw.get("equity") and raw["equity"] > 0:
+                out["price_to_book"] = f"{raw['mkt_cap'] / raw['equity']:.1f}x"
+            if raw.get("divs") and raw["divs"] and raw["mkt_cap"] > 0:
+                out["dividend_yield"] = _pct(abs(raw["divs"]) / raw["mkt_cap"])
+            else:
+                out["dividend_yield"] = "N/A — no dividends paid"
+        else:
+            out["market_cap_note"] = "N/A — price unavailable for this period"
+            out["pe_ratio"]        = "N/A — price unavailable"
+            out["ev_ebitda"]       = "N/A — price unavailable"
+            out["ev_revenue"]      = "N/A — price unavailable"
+            out["price_to_fcf"]    = "N/A — price unavailable"
+            out["price_to_book"]   = "N/A — price unavailable"
+            out["dividend_yield"]  = "N/A — price unavailable"
     except Exception:
         pass
 
     _financials_cache[cache_key] = out
     return out
+
+
+# ---------------------------------------------------------------------------
+# Internal: historical price lookup
+# ---------------------------------------------------------------------------
+
+def _get_price_at_date(ticker: str, date) -> float | None:
+    """Return closing price on or just after date (buffers 7 days for weekends/holidays)."""
+    try:
+        import yfinance as yf
+        hist = yf.Ticker(ticker).history(start=str(date), end=str(date + timedelta(days=7)))
+        if not hist.empty:
+            return float(hist["Close"].iloc[0])
+    except Exception:
+        pass
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -439,10 +484,11 @@ def _extract_tenk_text(tenk) -> str:
         parts.append(xbrl_block)
 
     for attr, label in section_specs:
+        cap = _SECTION_CAPS.get(attr, 20_000)
         try:
             content = getattr(tenk, attr, None)
             if content and isinstance(content, str) and len(content) > 200:
-                parts.append(f"=== {label} ===\n{content[:_SECTION_MAX]}")
+                parts.append(f"=== {label} ===\n{content[:cap]}")
         except Exception:
             continue
 

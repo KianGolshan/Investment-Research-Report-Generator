@@ -367,8 +367,12 @@ with st.sidebar:
                         st.write(f"📥 Extracting {form_type} filing text…")
                         text = extract_filing_text(selected["accession_id"], form_type=form_type)
 
-                        st.write("📊 Pre-extracting financial metrics from XBRL…")
-                        pre_financials = extract_financials(selected["accession_id"], form_type=form_type)
+                        st.write("📊 Pre-extracting financial metrics from XBRL + share price…")
+                        pre_financials = extract_financials(
+                            selected["accession_id"],
+                            ticker=st.session_state.search_ticker,
+                            period_str=selected["period"],
+                        )
 
                         mode = "qualitative-only" if len(pre_financials) >= 5 else "full"
                         st.write(f"🤖 Analyzing with Claude Sonnet ({form_type}, {mode} mode)…")
