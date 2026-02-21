@@ -1,9 +1,9 @@
 """
 edgar_fetcher.py
-Fetches and extracts SEC 10-K filings via edgartools.  Public API:
-  1. search_filings(ticker)           → list of filing metadata dicts
-  2. extract_filing_text(accession)   → str  (targeted sections for qualitative analysis)
-  3. extract_financials(accession)    → dict (all financial fields pre-computed from XBRL)
+Fetches and extracts SEC 10-K and 10-Q filings via edgartools.  Public API:
+  1. search_filings(ticker, form)     → list of filing metadata dicts
+  2. extract_filing_text(accession, form_type)  → str  (targeted sections for qualitative analysis)
+  3. extract_financials(accession, form_type)   → dict (all financial fields pre-computed from XBRL)
 
 Performance features:
   - use_local_storage: disk cache, ~5s first fetch → ~0s in-process
@@ -55,7 +55,7 @@ _financials_cache: dict = {}
 # Public API
 # ---------------------------------------------------------------------------
 
-def search_filings(ticker: str) -> list[dict]:
+def search_filings(ticker: str, form: str = "10-K") -> list[dict]:
     ticker = ticker.upper().strip()
 
     try:
@@ -67,13 +67,14 @@ def search_filings(ticker: str) -> list[dict]:
         raise ValueError(f"Ticker '{ticker}' not found in SEC EDGAR.")
 
     try:
-        filings_obj = company.get_filings(form="10-K")
+        filings_obj = company.get_filings(form=form)
     except Exception as exc:
         raise ValueError(f"Could not retrieve filings for '{ticker}': {exc}") from exc
 
-    recent = list(filings_obj)[:4]
+    limit = 4 if form == "10-K" else 8  # show 8 quarters (~2 years) for 10-Q
+    recent = list(filings_obj)[:limit]
     if not recent:
-        raise ValueError(f"No 10-K filings found for '{ticker}'.")
+        raise ValueError(f"No {form} filings found for '{ticker}'.")
 
     results = []
     for filing in recent:
@@ -92,7 +93,11 @@ def search_filings(ticker: str) -> list[dict]:
 
         filed_fmt = filing_date.strftime("%b %Y") if filing_date else "Unknown"
 
-        label = f"FY {fy}  —  Year ended {period_fmt}" if fy else period_fmt
+        if form == "10-Q" and fy:
+            q_label = _quarter_label(period_date)
+            label = f"{q_label} FY{fy}  —  Period ended {period_fmt}"
+        else:
+            label = f"FY {fy}  —  Year ended {period_fmt}" if fy else period_fmt
         if filed_fmt != "Unknown":
             label += f"  (Filed {filed_fmt})"
 
@@ -106,33 +111,50 @@ def search_filings(ticker: str) -> list[dict]:
             "company_name":     company.name,
             "cik":              str(company.cik),
             "filing_url":       filing.url,
+            "form_type":        form,
         })
 
     return results
 
 
-def extract_filing_text(accession_number: str) -> str:
+def _quarter_label(period_date) -> str:
+    """Calendar-based quarter approximation from period end date."""
+    m = period_date.month
+    if m <= 3:
+        return "Q1"
+    if m <= 6:
+        return "Q2"
+    if m <= 9:
+        return "Q3"
+    return "Q4"
+
+
+def extract_filing_text(accession_number: str, form_type: str = "10-K") -> str:
     """Return qualitative filing content for Claude (XBRL + targeted sections).
 
     The XBRL block is included as a fallback in case extract_financials() fails.
-    When pre_financials are passed to analyze_10k(), that function strips the
+    When pre_financials are passed to analyze_10k/q(), that function strips the
     XBRL block before sending to Claude so tokens aren't wasted.
 
-    Fast path: TenK structured sections (~120K chars).
+    Fast path (10-K): TenK structured sections (~120K chars).
+    Fast path (10-Q): TenQ targeted sections (~30K chars).
     Fallback: full markdown truncated to MAX_CHARS.
     """
-    if accession_number in _text_cache:
-        return _text_cache[accession_number]
+    cache_key = f"{accession_number}_{form_type}"
+    if cache_key in _text_cache:
+        return _text_cache[cache_key]
 
     filing = _get_filing(accession_number)
-    tenk   = _get_tenk(accession_number, filing)
+    obj    = _get_tenk(accession_number, filing)
 
-    # Fast path: TenK structured extraction
-    text = _extract_tenk_text(tenk) if tenk else ""
+    if form_type == "10-Q":
+        text = _extract_tenq_text(obj) if obj else ""
+    else:
+        text = _extract_tenk_text(obj) if obj else ""
 
     if not text:
         # Fallback: full markdown with XBRL prepended
-        xbrl_block = _extract_xbrl_from_tenk(tenk) if tenk else _extract_xbrl_from_filing(filing)
+        xbrl_block = _extract_xbrl_from_tenk(obj) if obj else _extract_xbrl_from_filing(filing)
         body = ""
         try:
             body = filing.markdown() or ""
@@ -148,11 +170,11 @@ def extract_filing_text(accession_number: str) -> str:
         body = _truncate(body)
         text = (xbrl_block + "\n\n" + body) if xbrl_block else body
 
-    _text_cache[accession_number] = text
+    _text_cache[cache_key] = text
     return text
 
 
-def extract_financials(accession_number: str) -> dict:
+def extract_financials(accession_number: str, form_type: str = "10-K") -> dict:
     """Extract all financial metrics from XBRL DataFrames.
 
     Returns a dict of pre-formatted display strings matching the financial
@@ -163,8 +185,9 @@ def extract_financials(accession_number: str) -> dict:
     reducing both input tokens (no XBRL in prompt) and output tokens
     (no financial JSON fields to generate).
     """
-    if accession_number in _financials_cache:
-        return _financials_cache[accession_number]
+    cache_key = f"{accession_number}_{form_type}"
+    if cache_key in _financials_cache:
+        return _financials_cache[cache_key]
 
     filing = _get_filing(accession_number)
     tenk   = _get_tenk(accession_number, filing)
@@ -205,7 +228,7 @@ def extract_financials(accession_number: str) -> dict:
                 out["eps_diluted"] = f"${eps_d:.2f}"
             if eps_d is not None and eps_d_p:
                 out["eps_growth_yoy"] = _pct((eps_d - eps_d_p) / abs(eps_d_p))
-            if rev and rev_3:
+            if form_type == "10-K" and rev and rev_3:
                 out["revenue_cagr_3yr"] = _pct((rev / rev_3) ** 0.5 - 1)
     except Exception:
         pass
@@ -320,7 +343,7 @@ def extract_financials(accession_number: str) -> dict:
     except Exception:
         pass
 
-    _financials_cache[accession_number] = out
+    _financials_cache[cache_key] = out
     return out
 
 
@@ -352,6 +375,45 @@ def _get_tenk(accession_number: str, filing):
         tenk = None
     _tenk_cache[accession_number] = tenk
     return tenk
+
+
+# ---------------------------------------------------------------------------
+# Internal: TenQ text extraction (fast path)
+# ---------------------------------------------------------------------------
+
+_SECTION_CAPS_10Q = {
+    "management_discussion": 20_000,
+    "risk_factors":          10_000,
+}
+
+
+def _extract_tenq_text(obj) -> str:
+    """Targeted qualitative sections from TenQ object via get_item_with_part().
+
+    10-Q structure:
+      - Part I, Item 2 → MD&A (quarterly results, segment performance, liquidity)
+      - Part II, Item 1A → Risk Factors (material updates; often absent if unchanged)
+
+    ~30K chars vs ~83K for 10-K — ~64% fewer input tokens.
+    """
+    if obj is None:
+        return ""
+
+    section_specs = [
+        (("I",  "2"),  "ITEM 2 — MD&A",          _SECTION_CAPS_10Q["management_discussion"]),
+        (("II", "1A"), "ITEM 1A — RISK FACTORS",  _SECTION_CAPS_10Q["risk_factors"]),
+    ]
+
+    parts = []
+    for (part, item), label, cap in section_specs:
+        try:
+            content = obj.get_item_with_part(part, item)
+            if content and isinstance(content, str) and len(content) > 100:
+                parts.append(f"=== {label} ===\n{content[:cap]}")
+        except Exception:
+            continue
+
+    return "\n\n".join(parts)
 
 
 # ---------------------------------------------------------------------------

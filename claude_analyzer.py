@@ -15,6 +15,7 @@ load_dotenv()
 
 MODEL = "claude-sonnet-4-6"
 MAX_TOKENS = 8192
+MAX_TOKENS_10Q = 6000
 
 # ---------------------------------------------------------------------------
 # JSON template embedded in the prompt  (avoids output_config schema limits)
@@ -347,6 +348,30 @@ RATING CRITERIA:
 OUTPUT FORMAT: Single valid JSON object only — no markdown fences, no commentary. \
 Fill every field. Use "N/A — not disclosed" when genuinely absent from the filing."""
 
+# Qualitative-only system prompt for 10-Q quarterly reports
+_SYSTEM_QUALITATIVE_10Q = """You are a senior equity research analyst at a bulge-bracket \
+investment bank. Produce a concise quarterly earnings update from the provided 10-Q filing.
+
+CONTEXT: Financial metrics are pre-extracted from XBRL. Focus exclusively on qualitative \
+analysis — quarterly performance narrative, sequential trends, strategic updates, near-term outlook.
+
+INPUT PROVIDED:
+• ITEM 2 — MD&A — quarterly results, segment performance, liquidity, guidance.
+• ITEM 1A — RISK FACTORS — material risk updates (may be absent if unchanged).
+
+KEY FINANCIAL METRICS (pre-extracted):
+{metrics_summary}
+
+STANDARDS:
+• Focus on quarter-over-quarter and year-over-year changes, not static descriptions.
+• Identify management tone shifts, beats vs trend, near-term catalysts.
+• Keep business_description brief — this is a quarterly update, not an initiation.
+• Rate BUY/HOLD/SELL with conviction based on quarterly trajectory.
+• Direct, precise. No filler phrases.
+
+OUTPUT FORMAT: Single valid JSON object only — no markdown fences, no commentary. \
+Fill every field. Use "N/A — not disclosed" when genuinely absent."""
+
 # Qualitative-only JSON template (no financial metric fields)
 _QUALITATIVE_TEMPLATE = """\
 {
@@ -532,6 +557,57 @@ def analyze_10k(ticker: str, filing_text: str, period: str = "",
     with client.messages.stream(
         model=MODEL,
         max_tokens=MAX_TOKENS,
+        system=system,
+        messages=[{"role": "user", "content": prompt}],
+    ) as stream:
+        final = stream.get_final_message()
+
+    result = _parse_json(final.content[0].text.strip())
+
+    if use_qualitative_mode:
+        result = _merge_financials(result, pre_financials)
+
+    return result
+
+
+def analyze_10q(ticker: str, filing_text: str, period: str = "",
+                pre_financials: dict = None) -> dict:
+    """Return a structured analyst report dict for the given 10-Q filing.
+
+    Uses the quarterly-focused system prompt and a smaller MAX_TOKENS_10Q budget.
+    Falls back to full mode if XBRL pre-extraction failed.
+    """
+    client = anthropic.Anthropic()
+
+    use_qualitative_mode = bool(pre_financials and len(pre_financials) >= 5)
+
+    if use_qualitative_mode:
+        clean_text = _strip_xbrl_block(filing_text)
+        metrics_summary = _format_metrics_summary(pre_financials)
+        system = _SYSTEM_QUALITATIVE_10Q.format(metrics_summary=metrics_summary)
+        template = _QUALITATIVE_TEMPLATE
+        prompt = (
+            f"Analyze this 10-Q SEC filing for {ticker}"
+            + (f" for the quarter ending {period}" if period else "")
+            + " and produce a quarterly earnings update report.\n\n"
+            f"Return your response as a JSON object that exactly follows this structure:\n"
+            f"{template}\n\n"
+            f"10-Q Filing Sections:\n{clean_text}"
+        )
+    else:
+        system = _SYSTEM
+        prompt = (
+            f"Analyze this 10-Q SEC filing for {ticker}"
+            + (f" for the quarter ending {period}" if period else "")
+            + " and produce a comprehensive institutional equity research report.\n\n"
+            f"Return your response as a JSON object that exactly follows this structure:\n"
+            f"{_JSON_TEMPLATE}\n\n"
+            f"10-Q Filing:\n{filing_text}"
+        )
+
+    with client.messages.stream(
+        model=MODEL,
+        max_tokens=MAX_TOKENS_10Q,
         system=system,
         messages=[{"role": "user", "content": prompt}],
     ) as stream:

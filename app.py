@@ -12,7 +12,7 @@ from pathlib import Path
 import streamlit as st
 from dotenv import load_dotenv
 
-from claude_analyzer import analyze_10k
+from claude_analyzer import analyze_10k, analyze_10q
 from edgar_fetcher import extract_filing_text, extract_financials, search_filings
 from pdf_generator import generate_pdf
 
@@ -242,14 +242,16 @@ def _esc(text: str) -> str:
     return str(text).replace("$", r"\$")
 
 
-def _source_footnote_html(filing_url: str, company: str, fy: str) -> str:
+def _source_footnote_html(filing_url: str, company: str, fy: str,
+                          form_type: str = "10-K") -> str:
     if not filing_url:
         return ""
+    period_label = f"FY{fy}" if form_type == "10-K" else f"Q ended {fy}"
     return (
         f'<div class="source-footnote">'
         f'📂 <strong>Source:</strong> '
         f'<a href="{filing_url}" target="_blank" style="color:#c9a84c">'
-        f'SEC EDGAR 10-K Filing — {company}, FY{fy}</a>'
+        f'SEC EDGAR {form_type} Filing — {company}, {period_label}</a>'
         f' &nbsp;·&nbsp; AI analysis via Claude Sonnet'
         f'</div>'
     )
@@ -293,21 +295,32 @@ with st.sidebar:
         max_chars=10,
     ).upper().strip()
 
+    filing_type_label = st.radio(
+        "FILING TYPE",
+        options=["📄  10-K  Annual", "📋  10-Q  Quarterly"],
+        horizontal=True,
+    )
+    form = "10-K" if "10-K" in filing_type_label else "10-Q"
+
     search_btn = st.button("🔍  Find Filings", use_container_width=True)
 
     # Handle search
     if search_btn and ticker_input:
-        if st.session_state.get("search_ticker") != ticker_input:
+        ticker_changed = st.session_state.get("search_ticker") != ticker_input
+        form_changed   = st.session_state.get("search_form")   != form
+        if ticker_changed or form_changed:
             for key in ["filings_meta", "report_data", "pdf_bytes",
-                        "search_ticker", "selected_period_idx", "filing_url"]:
+                        "search_ticker", "search_form", "selected_period_idx",
+                        "filing_url", "report_form_type"]:
                 st.session_state.pop(key, None)
 
         if "filings_meta" not in st.session_state:
             with st.spinner("Searching SEC EDGAR…"):
                 try:
-                    filings = search_filings(ticker_input)
+                    filings = search_filings(ticker_input, form=form)
                     st.session_state.filings_meta   = filings
                     st.session_state.search_ticker  = ticker_input
+                    st.session_state.search_form    = form
                 except ValueError as exc:
                     st.error(str(exc))
                 except Exception as exc:
@@ -342,6 +355,7 @@ with st.sidebar:
         if generate_btn:
             selected       = meta[selected_idx]
             period_display = selected.get("period_formatted", "")
+            form_type      = selected.get("form_type", "10-K")
 
             if st.session_state.get("report_period") != selected["accession_id"]:
                 st.session_state.pop("report_data", None)
@@ -350,23 +364,32 @@ with st.sidebar:
             if "report_data" not in st.session_state:
                 with st.status("Generating institutional report…", expanded=True) as status:
                     try:
-                        st.write("📥 Extracting 10-K filing text…")
-                        text = extract_filing_text(selected["accession_id"])
+                        st.write(f"📥 Extracting {form_type} filing text…")
+                        text = extract_filing_text(selected["accession_id"], form_type=form_type)
 
                         st.write("📊 Pre-extracting financial metrics from XBRL…")
-                        pre_financials = extract_financials(selected["accession_id"])
+                        pre_financials = extract_financials(selected["accession_id"], form_type=form_type)
 
                         mode = "qualitative-only" if len(pre_financials) >= 5 else "full"
-                        st.write(f"🤖 Analyzing {len(text):,} chars with Claude Sonnet ({mode} mode)…")
-                        report = analyze_10k(
-                            ticker=st.session_state.search_ticker,
-                            filing_text=text,
-                            period=period_display,
-                            pre_financials=pre_financials,
-                        )
-                        st.session_state.report_data   = report
-                        st.session_state.report_period = selected["accession_id"]
-                        st.session_state.filing_url    = selected.get("filing_url", "")
+                        st.write(f"🤖 Analyzing with Claude Sonnet ({form_type}, {mode} mode)…")
+                        if form_type == "10-Q":
+                            report = analyze_10q(
+                                ticker=st.session_state.search_ticker,
+                                filing_text=text,
+                                period=period_display,
+                                pre_financials=pre_financials,
+                            )
+                        else:
+                            report = analyze_10k(
+                                ticker=st.session_state.search_ticker,
+                                filing_text=text,
+                                period=period_display,
+                                pre_financials=pre_financials,
+                            )
+                        st.session_state.report_data      = report
+                        st.session_state.report_period    = selected["accession_id"]
+                        st.session_state.filing_url       = selected.get("filing_url", "")
+                        st.session_state.report_form_type = form_type
                         st.session_state.pop("pdf_bytes", None)
                         status.update(label="✅ Report ready", state="complete", expanded=False)
                     except ValueError as exc:
@@ -564,6 +587,7 @@ if "report_data" not in st.session_state:
 
 report      = st.session_state.report_data
 filing_url  = st.session_state.get("filing_url", "")
+form_type   = st.session_state.get("report_form_type", "10-K")
 
 ticker   = report.get("ticker", "")
 company  = report.get("company_name", "")
@@ -574,10 +598,11 @@ industry = report.get("industry", "")
 rating   = report.get("rating", "HOLD")
 
 # ── Cover banner ────────────────────────────────────────────────────────────
-badge_html = _rating_badge(rating)
-filing_link = (
+badge_html   = _rating_badge(rating)
+period_label = "Fiscal Year" if form_type == "10-K" else "Quarter ended"
+filing_link  = (
     f'<a href="{filing_url}" target="_blank" '
-    f'style="color:#c9a84c;font-size:11px;text-decoration:underline">📂 SEC EDGAR 10-K Filing</a>'
+    f'style="color:#c9a84c;font-size:11px;text-decoration:underline">📂 SEC EDGAR {form_type} Filing</a>'
     if filing_url else ""
 )
 st.markdown(f"""
@@ -587,7 +612,7 @@ st.markdown(f"""
           <div class="cover-company">{company}</div>
           <div class="cover-sector">{sector.upper()}  ·  {industry.upper()}</div>
           <div class="cover-sub">
-            Ticker: {ticker}  ·  Fiscal Year {fy}  ·  Year ended {fy_end}
+            Ticker: {ticker}  ·  {period_label} {fy}  ·  Period: {fy_end}
           </div>
           {f'<div style="margin-top:8px">{filing_link}</div>' if filing_link else ""}
         </div>
@@ -637,7 +662,7 @@ tab_overview, tab_financials, tab_thesis, tab_risks, tab_competitive = st.tabs([
     "🏆  Competitive",
 ])
 
-_footnote = _source_footnote_html(filing_url, company, fy)
+_footnote = _source_footnote_html(filing_url, company, fy, form_type=form_type)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -703,8 +728,8 @@ with tab_financials:
     if filing_url:
         st.info(
             f"📂 **Audit figures against the source filing:** "
-            f"[SEC EDGAR 10-K → {company} FY{fy}]({filing_url})  \n"
-            f"All figures are extracted directly from the financial statements in the 10-K. "
+            f"[SEC EDGAR {form_type} → {company} FY{fy}]({filing_url})  \n"
+            f"All figures are extracted directly from the financial statements in the {form_type}. "
             f"Search for the metric name in the filing to locate the exact table.",
             icon=None,
         )
