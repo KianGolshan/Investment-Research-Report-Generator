@@ -1,0 +1,279 @@
+{
+  "yoy_diffs": {
+    "FY2023_to_FY2024": {
+      "new_risks": [
+        {
+          "title": "Supply chain changes require considerable time and resources",
+          "summary": "A new risk was added highlighting that changes or additions to the supply chain involve significant risks, uncertainties, and resource demands, reflecting growing scrutiny of Apple's manufacturing diversification efforts.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Investment in new business strategies and acquisitions could disrupt ongoing business",
+          "summary": "A new risk was introduced acknowledging that strategic investments and acquisitions may present unforeseen risks and materially affect results, signaling Apple's expanding M&A and strategic partnership activity.",
+          "category": "Competitive"
+        },
+        {
+          "title": "Events making it difficult to manufacture and deliver products",
+          "summary": "An explicit risk was added covering scenarios where disruptions make it difficult or impossible to manufacture and deliver products, creating delays and inefficiencies in the supply chain.",
+          "category": "Operational"
+        }
+      ],
+      "removed_risks": [
+        {
+          "title": "Political events, trade disputes, war, terrorism, natural disasters as business disruption",
+          "summary": "The standalone geopolitical and macro-disruption risk item that explicitly listed political events, trade disputes, war, and terrorism as business disruption factors was removed from the Competitive category, likely consolidated elsewhere.",
+          "category": "Competitive"
+        },
+        {
+          "title": "General introductory boilerplate on factors affecting stock price and results",
+          "summary": "A broad introductory risk item noting that numerous factors can affect business, reputation, results, financial condition, and stock price was streamlined or removed as a standalone item.",
+          "category": "Operational"
+        },
+        {
+          "title": "Dependency on continual product improvement for financial results",
+          "summary": "The risk explicitly tying financial condition and results of operations to the Company's ability to continually improve products was removed as a distinct item, likely absorbed into competitive risk language.",
+          "category": "Operational"
+        }
+      ],
+      "escalated_risks": [
+        {
+          "title": "Supply chain concentration and geographic risk",
+          "summary": "The supply chain risk was elevated with a new dedicated item on the time and resources required for supply chain changes, reflecting Apple's accelerating efforts to diversify manufacturing away from China amid geopolitical tensions.",
+          "what_changed": "Added a new explicit supply chain transition risk item, escalating the topic from a sub-point to a standalone material risk.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Complex and changing laws and regulations worldwide",
+          "summary": "Regulatory risk language was broadened to reflect increasing global regulatory actions, including EU Digital Markets Act compliance, antitrust investigations, and App Store regulatory pressures.",
+          "what_changed": "Scope of regulatory exposure expanded to encompass new digital market regulations and heightened government investigations globally.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Litigation and government investigations adversely impacting results",
+          "summary": "Legal proceedings risk was escalated as Apple faced mounting antitrust actions in the EU, US DOJ investigations, and ongoing patent disputes, increasing the materiality of this risk.",
+          "what_changed": "Greater specificity and materiality implied by the volume and scale of active government investigations and legal proceedings.",
+          "category": "Regulatory/Legal"
+        }
+      ],
+      "de_escalated_risks": [
+        {
+          "title": "Adverse macroeconomic conditions including recession and inflation",
+          "summary": "While still present, the macroeconomic risk was slightly de-escalated as inflation began moderating and interest rate hike cycles showed signs of peaking by FY2024.",
+          "what_changed": "Language remained consistent but real-world macro conditions improved modestly, reducing the acute urgency of this risk.",
+          "category": "Macro/Market"
+        },
+        {
+          "title": "Foreign currency weakening adversely affecting U.S. dollar value of revenues",
+          "summary": "Currency headwinds that were acute in FY2023 moderated somewhat in FY2024 as the dollar stabilized, reducing the immediate severity of this risk.",
+          "what_changed": "The risk remained in the filing but real-world FX conditions were less adverse than in FY2023, implying reduced near-term impact.",
+          "category": "Macro/Market"
+        },
+        {
+          "title": "Minority market share making developers less inclined to develop for Apple platforms",
+          "summary": "Developer ecosystem risk was slightly de-escalated as Apple's services and developer base continued to grow, reducing the urgency of this competitive concern.",
+          "what_changed": "Risk language unchanged but Apple's growing installed base and developer revenue metrics reduced the practical severity of this risk.",
+          "category": "Competitive"
+        }
+      ],
+      "unchanged_count": 47,
+      "risk_trajectory": "STABLE"
+    },
+    "FY2024_to_FY2025": {
+      "new_risks": [
+        {
+          "title": "Intellectual property protection and enforcement as competitive dependency",
+          "summary": "A new risk was added emphasizing that Apple's competitive success depends on effective protection and enforcement of its intellectual property rights, and that regulatory changes could undermine this, reflecting growing IP litigation and regulatory threats.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Third-party technology licensing requirements for products and services",
+          "summary": "A new risk was introduced noting that Apple's products and services include technology or IP that must be licensed from third parties, and that technological changes could require new licenses on unfavorable terms.",
+          "category": "Technology/Cyber"
+        },
+        {
+          "title": "Security vulnerabilities including hacking and ransomware attacks",
+          "summary": "A more explicit cybersecurity risk was added acknowledging that Apple's security implementations may not be sufficient and are vulnerable to hacking, ransomware, and other attacks, replacing a more generic security implementation risk.",
+          "category": "Technology/Cyber"
+        },
+        {
+          "title": "Business interruption recovery time and expenditure risk",
+          "summary": "A new operational risk was added noting that following any business interruption, Apple may require substantial recovery time and incur significant expenditures to resume operations, reflecting heightened supply chain and operational resilience concerns.",
+          "category": "Operational"
+        },
+        {
+          "title": "Investment in new business strategies, commercial relationships and acquisitions",
+          "summary": "The acquisitions risk was expanded to explicitly include commercial relationships as a source of disruption and unforeseen risk, reflecting Apple's growing AI partnerships and licensing arrangements.",
+          "category": "Competitive"
+        }
+      ],
+      "removed_risks": [
+        {
+          "title": "General boilerplate introductory risk factor preamble on factors affecting results",
+          "summary": "The broad introductory boilerplate item about factors affecting business, reputation, results, financial condition, and stock price was removed or restructured as Apple streamlined its risk factor presentation.",
+          "category": "Operational"
+        },
+        {
+          "title": "Systems and processes to secure IT and prevent unauthorized access",
+          "summary": "The risk item describing Apple's implemented security systems and processes was removed as a standalone item, with its substance absorbed into the new, more explicit hacking and ransomware vulnerability risk.",
+          "category": "Technology/Cyber"
+        },
+        {
+          "title": "Company has a minority market share and faces substantial competition in multiple markets",
+          "summary": "The combined minority market share and competition risk item was restructured and split into more granular competitive risk items, removing this consolidated framing.",
+          "category": "Competitive"
+        }
+      ],
+      "escalated_risks": [
+        {
+          "title": "Cybersecurity vulnerabilities including hacking and ransomware",
+          "summary": "The cybersecurity risk was materially escalated with explicit mention of hacking and ransomware as specific threat vectors, reflecting the broader industry threat environment and Apple's expanding AI and cloud services attack surface.",
+          "what_changed": "Language shifted from generic security implementation adequacy to explicit enumeration of hacking and ransomware as known threat types, indicating heightened severity.",
+          "category": "Technology/Cyber"
+        },
+        {
+          "title": "Patent claims relating to standards-enabled products",
+          "summary": "The patent risk was updated from 'cellular-enabled products' to 'standards-enabled products,' broadening the scope to cover a wider range of technology standards beyond cellular, reflecting Apple's expanding product portfolio including Wi-Fi, Bluetooth, and AI-related standards.",
+          "what_changed": "Terminology changed from 'cellular-enabled' to 'standards-enabled,' materially broadening the universe of products and standards subject to patent litigation risk.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Complex and changing laws and regulations worldwide",
+          "summary": "Regulatory risk continued to escalate as Apple faced EU Digital Markets Act enforcement, US DOJ antitrust lawsuit, and increasing global AI regulation, making this one of the most material risk areas.",
+          "what_changed": "Regulatory landscape became significantly more complex with active enforcement actions across multiple jurisdictions, increasing both probability and potential impact.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Competitive markets characterized by aggressive price competition",
+          "summary": "The competitive risk framing was updated to reflect intensifying competition across all product categories, with AI-enabled competitors and Chinese smartphone manufacturers increasing pressure on Apple's market position.",
+          "what_changed": "Risk language was restructured to lead with the highly competitive global market characterization, reflecting a more acute competitive environment particularly in China and AI-adjacent markets.",
+          "category": "Competitive"
+        }
+      ],
+      "de_escalated_risks": [
+        {
+          "title": "Foreign currency strengthening benefiting foreign currency-denominated sales",
+          "summary": "The currency tailwind risk remained present but was de-escalated as currency dynamics stabilized and Apple's hedging programs provided more predictable outcomes.",
+          "what_changed": "Real-world currency conditions became more stable, reducing the volatility and materiality of this risk in both directions.",
+          "category": "Macro/Market"
+        },
+        {
+          "title": "Adverse macroeconomic conditions including recession and high unemployment",
+          "summary": "Macroeconomic risk was modestly de-escalated as global recession fears receded and consumer spending on premium devices remained resilient through FY2025.",
+          "what_changed": "While language remained consistent, the macro environment improved with lower inflation and stable employment, reducing near-term severity.",
+          "category": "Macro/Market"
+        },
+        {
+          "title": "Digital content production costs due to competition for talent",
+          "summary": "The digital content production risk was de-escalated as Apple TV+ matured and content spending growth moderated relative to earlier years of aggressive investment.",
+          "what_changed": "Apple's content strategy stabilized, reducing the urgency of talent and content cost escalation as a material risk.",
+          "category": "Competitive"
+        }
+      ],
+      "unchanged_count": 44,
+      "risk_trajectory": "INCREASING"
+    }
+  },
+  "longitudinal": {
+    "emerging_themes": [
+      {
+        "theme": "Artificial Intelligence and Technology Licensing Risk",
+        "description": "Across the three-year period, risks related to third-party technology licensing and the competitive implications of AI have grown materially. By FY2025, Apple explicitly added a risk around licensing technology from third parties, reflecting its deepening reliance on AI partnerships (e.g., OpenAI integration) and the potential for unfavorable licensing terms or technological disruption to its product ecosystem."
+      },
+      {
+        "theme": "Cybersecurity Threat Specificity and Escalation",
+        "description": "The cybersecurity risk profile evolved from generic IT system failure language in FY2023 to explicit enumeration of hacking and ransomware as specific threat vectors by FY2025. This reflects both the broader threat environment and Apple's expanding attack surface as it grows its services, cloud, and AI offerings."
+      },
+      {
+        "theme": "Supply Chain Diversification and Transition Risk",
+        "description": "Beginning in FY2024 and continuing into FY2025, Apple added explicit risk language around the time, resources, and uncertainties involved in changing or adding to its supply chain. This reflects the ongoing and costly effort to diversify manufacturing beyond China into India, Vietnam, and other regions amid geopolitical pressures."
+      },
+      {
+        "theme": "Regulatory and Antitrust Enforcement Escalation",
+        "description": "Regulatory risk has grown consistently across all three years, driven by EU Digital Markets Act enforcement, US DOJ antitrust actions, global AI regulation, and App Store competition mandates. The breadth of 'complex and changing laws and regulations worldwide' has materially expanded, making this one of the most dynamic and escalating risk categories."
+      }
+    ],
+    "fading_themes": [
+      {
+        "theme": "Acute Macroeconomic and Inflation Risk",
+        "description": "The macroeconomic risk, while persistently present, has faded in acute urgency from FY2023 when inflation, rising interest rates, and recession fears were at their peak. By FY2025, the macro environment stabilized, reducing the immediate severity of this risk category even as the language remained in filings."
+      },
+      {
+        "theme": "Standalone Geopolitical Disruption as Competitive Risk",
+        "description": "In FY2023, geopolitical events including war, terrorism, and trade disputes were explicitly listed as competitive and operational risk factors. By FY2024 and FY2025, this language was consolidated or absorbed into broader operational and supply chain risk items rather than standing as a distinct competitive risk."
+      },
+      {
+        "theme": "Generic IT Security Implementation Adequacy",
+        "description": "The earlier risk language focused on Apple having implemented systems and processes to secure IT was replaced by more specific and actionable cybersecurity risk language. The generic 'we have controls in place' framing faded as regulators and investors demanded more specific threat acknowledgment."
+      }
+    ],
+    "persistent_risks": [
+      "Adverse macroeconomic conditions, including slow growth or recession, high unemployment, inflation, tighter credit, higher interest rates, and currency fluctuations",
+      "The Company's business, results of operations and financial condition could be adversely impacted by unfavorable results of legal proceedings or government investigations",
+      "The Company is subject to complex and changing laws and regulations worldwide, which exposes the Company to potential liabilities, increased costs and other adverse effects on the Company's business",
+      "The Company's business and reputation are impacted by information technology system failures and network disruptions",
+      "The Company's products and services are offered in highly competitive global markets characterized by aggressive price competition",
+      "The Company has international operations with sales outside the U.S. representing a majority of the Company's total net sales"
+    ],
+    "overall_trajectory": "INCREASING",
+    "executive_summary": "Apple's risk profile has remained broadly stable in total count at 55 risks per year, but the composition and severity of individual risks have shifted meaningfully toward increasing complexity, particularly in regulatory, cybersecurity, and supply chain domains. The most significant escalation has occurred in regulatory and legal risk, driven by global antitrust enforcement and digital market regulation, and in technology risk, where AI licensing and explicit cybersecurity threats have emerged as new material concerns by FY2025. While macroeconomic risks have modestly de-escalated from their FY2023 peak, the net trajectory of Apple's risk environment is increasing, reflecting the company's growing scale, regulatory scrutiny, and strategic exposure to AI and supply chain transformation.",
+    "heatmap": {
+      "categories": [
+        "Macro/Market",
+        "Regulatory/Legal",
+        "Technology/Cyber",
+        "Competitive",
+        "Operational",
+        "Financial",
+        "Geopolitical",
+        "Climate/ESG"
+      ],
+      "years": [
+        "FY2023",
+        "FY2024",
+        "FY2025"
+      ],
+      "scores": [
+        [
+          3,
+          3,
+          2
+        ],
+        [
+          3,
+          3,
+          4
+        ],
+        [
+          2,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3
+        ],
+        [
+          2,
+          2,
+          2
+        ],
+        [
+          3,
+          3,
+          3
+        ],
+        [
+          1,
+          1,
+          2
+        ]
+      ]
+    }
+  }
+}

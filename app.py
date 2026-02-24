@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from claude_analyzer import analyze_10k, analyze_10q
 from edgar_fetcher import extract_filing_text, extract_financials, search_filings
 from pdf_generator import generate_pdf
+from risk_tracker import analyze_risk_evolution, fetch_and_compress_risk_factors
 
 load_dotenv()
 
@@ -242,6 +243,64 @@ def _esc(text: str) -> str:
     return str(text).replace("$", r"\$")
 
 
+def _trajectory_badge(trajectory: str) -> str:
+    """Render a risk trajectory badge using existing rating-badge CSS classes."""
+    configs = {
+        "INCREASING": ("▲ INCREASING", "rating-sell"),
+        "DECREASING": ("▼ DECREASING", "rating-buy"),
+        "STABLE":     ("◆ STABLE",     "rating-hold"),
+    }
+    label, cls = configs.get(trajectory.upper(), ("◆ STABLE", "rating-hold"))
+    return f'<span class="rating-badge {cls}">{label}</span>'
+
+
+def _risk_heatmap_html(heatmap: dict) -> str:
+    """Render a category × year risk intensity heatmap as an HTML table."""
+    categories = heatmap.get("categories", [])
+    years      = heatmap.get("years", [])
+    scores     = heatmap.get("scores", [])
+
+    _BG   = {1: "#f1f5f9", 2: "#fef9c3", 3: "#fed7aa", 4: "#fca5a5"}
+    _FG   = {1: "#475569", 2: "#78350f", 3: "#9a3412", 4: "#7f1d1d"}
+    _LBL  = {1: "Low", 2: "Moderate", 3: "High", 4: "Critical"}
+
+    header = (
+        '<tr style="background:#0a1628;color:#ffffff">'
+        '<th style="padding:9px 16px;text-align:left;font-size:12px;font-weight:700">Category</th>'
+    )
+    for yr in years:
+        header += (
+            f'<th style="padding:9px 10px;text-align:center;font-size:12px;'
+            f'font-weight:700;white-space:nowrap">{yr}</th>'
+        )
+    header += "</tr>"
+
+    rows_html = ""
+    for i, cat in enumerate(categories):
+        row_scores = scores[i] if i < len(scores) else []
+        row = (
+            f'<tr><td style="padding:8px 16px;font-size:12px;color:#0a1628;'
+            f'font-weight:600;white-space:nowrap;border-right:1px solid #e2e8f0">{cat}</td>'
+        )
+        for j in range(len(years)):
+            sc = max(1, min(4, int(row_scores[j]))) if j < len(row_scores) else 1
+            bg, fg, lbl = _BG[sc], _FG[sc], _LBL[sc]
+            row += (
+                f'<td style="padding:8px 10px;text-align:center;background:{bg};'
+                f'color:{fg};font-size:11px;font-weight:700;border:1px solid #e2e8f0">'
+                f'{sc}<br><span style="font-size:9px;font-weight:400">{lbl}</span></td>'
+            )
+        row += "</tr>"
+        rows_html += row
+
+    return (
+        f'<div style="overflow-x:auto">'
+        f'<table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;'
+        f'border-radius:6px;overflow:hidden">'
+        f'<thead>{header}</thead><tbody>{rows_html}</tbody></table></div>'
+    )
+
+
 def _source_footnote_html(filing_url: str, company: str, fy: str,
                           form_type: str = "10-K") -> str:
     if not filing_url:
@@ -447,6 +506,98 @@ with st.sidebar:
                 st.session_state.compare_b = saved_list[sel_b]
                 st.rerun()
 
+    # ── Risk Factor Evolution Tracker ────────────────────────────────────────
+    st.markdown('<hr class="sidebar-divider">', unsafe_allow_html=True)
+    with st.expander("📊  Risk Evolution Tracker", expanded=False):
+        st.markdown(
+            '<p style="font-size:11px;color:#94a3b8;margin:0 0 4px 0;font-weight:600">'
+            'TICKER SYMBOL</p>',
+            unsafe_allow_html=True,
+        )
+        rt_ticker_raw = st.text_input(
+            "Risk tracker ticker",
+            value=st.session_state.get("search_ticker", ""),
+            placeholder="e.g. AAPL, MSFT",
+            max_chars=10,
+            label_visibility="collapsed",
+            key="rt_ticker_input",
+        )
+        rt_ticker = rt_ticker_raw.upper().strip()
+
+        rt_years = st.slider(
+            "Years to analyze",
+            min_value=2, max_value=10, value=5,
+            key="rt_years_slider",
+        )
+        st.caption(f"Analyzes the {rt_years} most recent 10-K filings")
+
+        analyze_risk_btn = st.button(
+            "📊  Analyze Risk Evolution",
+            use_container_width=True,
+            key="rt_analyze_btn",
+        )
+
+        if analyze_risk_btn:
+            if not rt_ticker:
+                st.error("Enter a ticker symbol first.")
+            else:
+                # Invalidate cache if ticker or year count changed
+                if (st.session_state.get("rt_ticker") != rt_ticker
+                        or st.session_state.get("rt_years") != rt_years):
+                    for _k in ["risk_evolution_data", "risk_compressed_years"]:
+                        st.session_state.pop(_k, None)
+
+                if "risk_evolution_data" not in st.session_state:
+                    # Store params and flag; run st.status() OUTSIDE this expander
+                    st.session_state.rt_pending_ticker = rt_ticker
+                    st.session_state.rt_pending_years  = rt_years
+                    st.session_state.rt_run_analysis   = True
+                    st.rerun()
+
+        if ("risk_evolution_data" in st.session_state
+                and st.session_state.get("rt_ticker") == rt_ticker):
+            st.success(
+                f"Analysis ready for {rt_ticker} "
+                f"({len(st.session_state.risk_compressed_years)} years)"
+            )
+            if st.button("📊  View Analysis", use_container_width=True, key="rt_view_btn"):
+                st.rerun()
+
+    # ── Analysis runner — must live OUTSIDE the expander (st.status can't nest) ──
+    if st.session_state.get("rt_run_analysis"):
+        st.session_state.pop("rt_run_analysis")
+        _rt_ticker = st.session_state.get("rt_pending_ticker", "")
+        _rt_years  = st.session_state.get("rt_pending_years", 5)
+        with st.status("Analyzing risk factors…", expanded=True) as _rt_st:
+            try:
+                st.write(
+                    f"📥 Fetching {_rt_years} years of 10-K filings "
+                    f"for {_rt_ticker}…"
+                )
+                _compressed = fetch_and_compress_risk_factors(
+                    _rt_ticker, num_years=_rt_years
+                )
+                _yrs_found = len(_compressed)
+                st.write(
+                    f"✅ {_yrs_found} year{'s' if _yrs_found != 1 else ''} "
+                    f"extracted. Running evolution analysis…"
+                )
+                _analysis = analyze_risk_evolution(_rt_ticker, _compressed)
+                st.session_state.risk_evolution_data   = _analysis
+                st.session_state.risk_compressed_years = _compressed
+                st.session_state.rt_ticker             = _rt_ticker
+                st.session_state.rt_years              = _rt_years
+                _rt_st.update(
+                    label="✅ Analysis ready", state="complete", expanded=False,
+                )
+                st.rerun()
+            except ValueError as _exc:
+                _rt_st.update(label="Failed", state="error", expanded=True)
+                st.error(str(_exc))
+            except Exception as _exc:
+                _rt_st.update(label="Error", state="error", expanded=True)
+                st.error(f"Unexpected error: {_exc}")
+
     st.markdown('<hr class="sidebar-divider">', unsafe_allow_html=True)
     st.markdown("""
         <p style="font-size:10px;color:#475569;line-height:1.6">
@@ -562,6 +713,334 @@ if "compare_a" in st.session_state and "compare_b" in st.session_state:
                         unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
+    st.stop()
+
+
+# ---------------------------------------------------------------------------
+# Risk Evolution view (takes priority when active)
+# ---------------------------------------------------------------------------
+
+if "risk_evolution_data" in st.session_state:
+    _re_data       = st.session_state.risk_evolution_data
+    _re_compressed = st.session_state.get("risk_compressed_years", {})
+    _re_ticker     = st.session_state.get("rt_ticker", "")
+    _re_years_list = sorted(_re_compressed.keys())
+
+    _longit      = _re_data.get("longitudinal", {})
+    _yoy_diffs   = _re_data.get("yoy_diffs", {})
+    _traj        = _longit.get("overall_trajectory", "STABLE")
+    _exec_sum    = _longit.get("executive_summary", "")
+    _persist     = _longit.get("persistent_risks", [])
+    _emerging    = _longit.get("emerging_themes", [])
+    _fading      = _longit.get("fading_themes", [])
+    _heatmap     = _longit.get("heatmap", {})
+
+    # ── Cover banner ────────────────────────────────────────────────────────
+    _traj_badge = _trajectory_badge(_traj)
+    st.markdown(f"""
+        <div class="cover-banner">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+              <div style="font-size:11px;color:#c9a84c;font-weight:700;
+                          letter-spacing:1px;margin:0">RISK FACTOR EVOLUTION TRACKER</div>
+              <div class="cover-company">{_re_ticker}</div>
+              <div class="cover-sub">
+                {len(_re_years_list)}-Year Analysis
+                &nbsp;·&nbsp; {' · '.join(_re_years_list)}
+              </div>
+            </div>
+            <div style="text-align:right;padding-top:6px">
+              {_traj_badge}
+              <div style="font-size:10px;color:#64748b;margin-top:6px">
+                RISK TRAJECTORY
+              </div>
+            </div>
+          </div>
+        </div>
+    """, unsafe_allow_html=True)
+
+    # Exit button
+    _exit_col = st.columns([8, 2])[1]
+    with _exit_col:
+        if st.button("✕  Exit Tracker"):
+            for _k in ["risk_evolution_data", "risk_compressed_years",
+                       "rt_ticker", "rt_years"]:
+                st.session_state.pop(_k, None)
+            st.rerun()
+
+    st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+
+    # ── Four tabs ────────────────────────────────────────────────────────────
+    _tab_summary, _tab_yoy, _tab_themes, _tab_heatmap = st.tabs([
+        "📋  Summary",
+        "🔄  Year-over-Year",
+        "🌱  Themes",
+        "🗺️  Heatmap",
+    ])
+
+    # ═══════════════════════════════════════════════════════════════
+    # TAB 1 — SUMMARY
+    # ═══════════════════════════════════════════════════════════════
+    with _tab_summary:
+        # KPI strip
+        _total_risks = sum(
+            d.get("total_risk_count", 0) for d in _re_compressed.values()
+        )
+        _kpi_cols = st.columns(3)
+        with _kpi_cols[0]:
+            st.markdown(_kpi("Years Analyzed", str(len(_re_years_list))),
+                        unsafe_allow_html=True)
+        with _kpi_cols[1]:
+            st.markdown(_kpi("Total Risk Items", f"{_total_risks:,}"),
+                        unsafe_allow_html=True)
+        with _kpi_cols[2]:
+            _traj_label = {"INCREASING": "▲ Increasing",
+                           "DECREASING": "▼ Decreasing",
+                           "STABLE": "◆ Stable"}.get(_traj, _traj)
+            st.markdown(_kpi("Overall Trajectory", _traj_label),
+                        unsafe_allow_html=True)
+
+        st.markdown("<div style='height:14px'></div>", unsafe_allow_html=True)
+
+        # Executive summary
+        if _exec_sum:
+            st.markdown('<div class="section-card">', unsafe_allow_html=True)
+            st.markdown(_section("Executive Summary"), unsafe_allow_html=True)
+            st.markdown(
+                f'<p style="font-size:14px;color:#1e293b;line-height:1.7">'
+                f'{_escape_html(_exec_sum)}</p>',
+                unsafe_allow_html=True,
+            )
+            st.markdown("</div>", unsafe_allow_html=True)
+
+        # Per-year risk count breakdown
+        st.markdown('<div class="section-card">', unsafe_allow_html=True)
+        st.markdown(_section("Risk Count by Year"), unsafe_allow_html=True)
+        _year_rows = [
+            (fy, str(_re_compressed[fy].get("total_risk_count", "—")))
+            for fy in _re_years_list
+        ]
+        st.markdown(_metric_row(_year_rows), unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
+
+        # Persistent risks
+        if _persist:
+            st.markdown('<div class="section-card">', unsafe_allow_html=True)
+            st.markdown(_section("Persistent Risks (Present Across All Years)"),
+                        unsafe_allow_html=True)
+            for _r in _persist:
+                st.markdown(
+                    f'<p style="margin:0 0 7px 0;font-size:13px;color:#0a1628">'
+                    f'⚠️ &nbsp;{_escape_html(str(_r))}</p>',
+                    unsafe_allow_html=True,
+                )
+            st.markdown("</div>", unsafe_allow_html=True)
+
+    # ═══════════════════════════════════════════════════════════════
+    # TAB 2 — YEAR-OVER-YEAR
+    # ═══════════════════════════════════════════════════════════════
+    with _tab_yoy:
+        _yoy_pair_keys = [k for k in _yoy_diffs if k != "N/A"]
+
+        if not _yoy_pair_keys:
+            st.info("Year-over-year analysis requires at least 2 years of data.")
+        else:
+            _pair_labels = [k.replace("_to_", " → ") for k in _yoy_pair_keys]
+            _sel_pair_idx = st.selectbox(
+                "Select year pair",
+                range(len(_yoy_pair_keys)),
+                format_func=lambda i: _pair_labels[i],
+                key="rt_yoy_pair_sel",
+            )
+            _sel_key  = _yoy_pair_keys[_sel_pair_idx]
+            _pair_data = _yoy_diffs.get(_sel_key, {})
+            _pair_traj = _pair_data.get("risk_trajectory", "STABLE")
+
+            # Trajectory badge for this pair
+            st.markdown(
+                f'<div style="margin:10px 0 16px 0">'
+                f'{_trajectory_badge(_pair_traj)}'
+                f'&nbsp;<span style="font-size:12px;color:#64748b;vertical-align:middle">'
+                f'Risk trajectory for this period</span></div>',
+                unsafe_allow_html=True,
+            )
+
+            def _risk_list_card(title: str, icon: str, items: list,
+                                body_key: str = "summary", border_color: str = "#e2e8f0",
+                                bg_color: str = "#ffffff") -> None:
+                """Render a card of risk items inside tab 2."""
+                st.markdown(
+                    f'<div style="background:{bg_color};border:1.5px solid {border_color};'
+                    f'border-radius:6px;padding:16px 18px;margin-bottom:12px">',
+                    unsafe_allow_html=True,
+                )
+                st.markdown(
+                    f'<div class="section-title">{icon} {title} ({len(items)})</div>',
+                    unsafe_allow_html=True,
+                )
+                if not items:
+                    st.markdown(
+                        '<p style="color:#64748b;font-size:13px">None identified.</p>',
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    for _item in items:
+                        _ititle = _escape_html(str(_item.get("title", "")))
+                        _ibody  = _escape_html(str(_item.get(body_key, "")))
+                        _icat   = _item.get("category", "")
+                        _cat_html = (
+                            f'<span style="font-size:10px;background:#f1f5f9;'
+                            f'color:#475569;padding:2px 7px;border-radius:3px;'
+                            f'margin-left:6px">{_icat}</span>'
+                            if _icat else ""
+                        )
+                        st.markdown(
+                            f'<p style="margin:0 0 10px 0">'
+                            f'<strong style="font-size:13px;color:#0a1628">'
+                            f'{_ititle}</strong>{_cat_html}<br>'
+                            f'<span style="font-size:12px;color:#475569">{_ibody}</span>'
+                            f'</p>',
+                            unsafe_allow_html=True,
+                        )
+                st.markdown("</div>", unsafe_allow_html=True)
+
+            _col_left, _col_right = st.columns(2)
+            with _col_left:
+                _risk_list_card(
+                    "New Risks", "🆕",
+                    _pair_data.get("new_risks", []),
+                    border_color="#fca5a5", bg_color="#fff5f5",
+                )
+                _risk_list_card(
+                    "Escalated Risks", "📈",
+                    _pair_data.get("escalated_risks", []),
+                    body_key="what_changed",
+                    border_color="#fed7aa", bg_color="#fffbf0",
+                )
+            with _col_right:
+                _risk_list_card(
+                    "Removed Risks", "✅",
+                    _pair_data.get("removed_risks", []),
+                    border_color="#86efac", bg_color="#f0fdf4",
+                )
+                _risk_list_card(
+                    "De-escalated Risks", "📉",
+                    _pair_data.get("de_escalated_risks", []),
+                    body_key="what_changed",
+                    border_color="#93c5fd", bg_color="#eff6ff",
+                )
+
+            _unchanged = _pair_data.get("unchanged_count", 0)
+            if _unchanged:
+                st.markdown(
+                    f'<p style="font-size:12px;color:#64748b;margin-top:4px">'
+                    f'◆ ~{_unchanged} risks remained materially unchanged '
+                    f'between these two years.</p>',
+                    unsafe_allow_html=True,
+                )
+
+    # ═══════════════════════════════════════════════════════════════
+    # TAB 3 — THEMES
+    # ═══════════════════════════════════════════════════════════════
+    with _tab_themes:
+        _theme_col_e, _theme_col_f = st.columns(2)
+
+        with _theme_col_e:
+            st.markdown("""
+                <div style="background:#f0fdf4;border:1.5px solid #16a34a;
+                            border-radius:6px;padding:18px 20px;margin-bottom:12px">
+                  <p style="font-size:12px;font-weight:800;color:#14532d;margin:0 0 12px 0;
+                            text-transform:uppercase;letter-spacing:0.8px">
+                    🌱 Emerging Themes
+                  </p>
+            """, unsafe_allow_html=True)
+            if _emerging:
+                for _th in _emerging:
+                    _t = _escape_html(str(_th.get("theme", "")))
+                    _d = _escape_html(str(_th.get("description", "")))
+                    st.markdown(
+                        f'<p style="margin:0 0 12px 0">'
+                        f'<strong style="color:#14532d;font-size:13px">▸ {_t}</strong><br>'
+                        f'<span style="font-size:12px;color:#166534">{_d}</span></p>',
+                        unsafe_allow_html=True,
+                    )
+            else:
+                st.markdown(
+                    '<p style="color:#64748b;font-size:13px">None identified.</p>',
+                    unsafe_allow_html=True,
+                )
+            st.markdown("</div>", unsafe_allow_html=True)
+
+        with _theme_col_f:
+            st.markdown("""
+                <div style="background:#fff5f5;border:1.5px solid #dc2626;
+                            border-radius:6px;padding:18px 20px;margin-bottom:12px">
+                  <p style="font-size:12px;font-weight:800;color:#7f1d1d;margin:0 0 12px 0;
+                            text-transform:uppercase;letter-spacing:0.8px">
+                    📉 Fading Themes
+                  </p>
+            """, unsafe_allow_html=True)
+            if _fading:
+                for _th in _fading:
+                    _t = _escape_html(str(_th.get("theme", "")))
+                    _d = _escape_html(str(_th.get("description", "")))
+                    st.markdown(
+                        f'<p style="margin:0 0 12px 0">'
+                        f'<strong style="color:#7f1d1d;font-size:13px">▸ {_t}</strong><br>'
+                        f'<span style="font-size:12px;color:#991b1b">{_d}</span></p>',
+                        unsafe_allow_html=True,
+                    )
+            else:
+                st.markdown(
+                    '<p style="color:#64748b;font-size:13px">None identified.</p>',
+                    unsafe_allow_html=True,
+                )
+            st.markdown("</div>", unsafe_allow_html=True)
+
+    # ═══════════════════════════════════════════════════════════════
+    # TAB 4 — HEATMAP
+    # ═══════════════════════════════════════════════════════════════
+    with _tab_heatmap:
+        st.markdown('<div class="section-card">', unsafe_allow_html=True)
+        st.markdown(_section("Risk Intensity by Category & Year"), unsafe_allow_html=True)
+
+        if _heatmap.get("categories") and _heatmap.get("years") and _heatmap.get("scores"):
+            st.markdown(_risk_heatmap_html(_heatmap), unsafe_allow_html=True)
+
+            st.markdown(
+                '<div style="margin-top:14px;display:flex;gap:16px;flex-wrap:wrap">',
+                unsafe_allow_html=True,
+            )
+            _legend_items = [
+                ("1 — Low",      "#f1f5f9", "#475569"),
+                ("2 — Moderate", "#fef9c3", "#78350f"),
+                ("3 — High",     "#fed7aa", "#9a3412"),
+                ("4 — Critical", "#fca5a5", "#7f1d1d"),
+            ]
+            for _lbl, _bg, _fg in _legend_items:
+                st.markdown(
+                    f'<span style="background:{_bg};color:{_fg};padding:3px 10px;'
+                    f'border-radius:4px;font-size:11px;font-weight:700">{_lbl}</span>',
+                    unsafe_allow_html=True,
+                )
+            st.markdown("</div>", unsafe_allow_html=True)
+            st.caption(
+                "Scores reflect risk intensity: number and severity of disclosed risks "
+                "in each category for each fiscal year."
+            )
+        else:
+            st.info("Heatmap data unavailable for this analysis.")
+
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    st.markdown(
+        '<p style="font-size:11px;color:#94a3b8;padding:10px 0 4px 0;'
+        'border-top:1px solid #e2e8f0;margin-top:16px">'
+        '📂 <strong>Source:</strong> SEC EDGAR 10-K filings via edgartools &nbsp;·&nbsp; '
+        'AI analysis via Claude Sonnet (Anthropic) &nbsp;·&nbsp; '
+        'For informational purposes only.</p>',
+        unsafe_allow_html=True,
+    )
     st.stop()
 
 
