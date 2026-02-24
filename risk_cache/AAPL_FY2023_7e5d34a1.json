@@ -1,0 +1,343 @@
+{
+  "fiscal_year": "FY2023",
+  "total_risk_count": 55,
+  "categories": {
+    "Macro/Market": [
+      {
+        "title": "Adverse macroeconomic conditions, including slow growth or recession, high unemployment, inflation, tighter credit, higher interest rates, and currenc",
+        "summary": "Adverse macroeconomic conditions, including slow growth or recession, high unemployment, inflation, tighter credit, higher interest rates, and currency fluctuations, can adversely impact consumer confidence and spending and materially adversely affect demand for the Company\u2019s products and services."
+      },
+      {
+        "title": "The Company\u2019s primary exposure to movements in foreign exchange rates relates to non\u2013U.S. dollar\u2013denominated sales, cost of sales and operating expens",
+        "summary": "The Company\u2019s primary exposure to movements in foreign exchange rates relates to non\u2013U.S. dollar\u2013denominated sales, cost of sales and operating expenses worldwide. Gross margins on the Company\u2019s products in foreign countries and on products that include components obtained from foreign suppliers hav"
+      },
+      {
+        "title": "The weakening of foreign currencies relative to the U.S. dollar adversely affects the U.S. dollar value of the Company\u2019s foreign currency\u2013denominated ",
+        "summary": "The weakening of foreign currencies relative to the U.S. dollar adversely affects the U.S. dollar value of the Company\u2019s foreign currency\u2013denominated sales and earnings, and generally leads the Company to raise international pricing, potentially reducing demand for the Company\u2019s products."
+      },
+      {
+        "title": "Conversely, a strengthening of foreign currencies relative to the U.S. dollar, while generally beneficial to the Company\u2019s foreign currency\u2013denominate",
+        "summary": "Conversely, a strengthening of foreign currencies relative to the U.S. dollar, while generally beneficial to the Company\u2019s foreign currency\u2013denominated sales and earnings, could cause the Company to reduce international pricing or incur losses on its foreign currency derivative instruments, thereby"
+      },
+      {
+        "title": "The Company uses derivative instruments, such as foreign currency forward and option contracts, to hedge certain exposures to fluctuations in foreign ",
+        "summary": "The Company uses derivative instruments, such as foreign currency forward and option contracts, to hedge certain exposures to fluctuations in foreign exchange rates. The use of such hedging activities may not be effective to offset any, or more than a portion, of the adverse financial effects of unf"
+      }
+    ],
+    "Regulatory/Legal": [
+      {
+        "title": "Losses or unauthorized access to or releases of confidential information, including personal information, could subject the Company to significant rep",
+        "summary": "Losses or unauthorized access to or releases of confidential information, including personal information, could subject the Company to significant reputational, financial, legal and operational consequences."
+      },
+      {
+        "title": "The Company\u2019s business, results of operations and financial condition could be adversely impacted by unfavorable results of legal proceedings or gover",
+        "summary": "The Company\u2019s business, results of operations and financial condition could be adversely impacted by unfavorable results of legal proceedings or government investigations."
+      },
+      {
+        "title": "The Company is subject to various claims, legal proceedings and government investigations that have arisen in the ordinary course of business and have",
+        "summary": "The Company is subject to various claims, legal proceedings and government investigations that have arisen in the ordinary course of business and have not yet been fully resolved, and new matters may arise in the future. In addition, agreements entered into by the Company sometimes include indemnifi"
+      },
+      {
+        "title": "The Company has faced and continues to face a significant number of patent claims relating to its cellular-enabled products, and new claims may arise ",
+        "summary": "The Company has faced and continues to face a significant number of patent claims relating to its cellular-enabled products, and new claims may arise in the future, including as a result of new legal or regulatory frameworks. For example, technology and other patent-holding companies frequently asse"
+      },
+      {
+        "title": "Regardless of the merit of particular claims, defending against litigation or responding to government investigations can be expensive, time-consuming",
+        "summary": "Regardless of the merit of particular claims, defending against litigation or responding to government investigations can be expensive, time-consuming and disruptive to the Company\u2019s operations. In recognition of these considerations, the Company may enter into agreements or other arrangements to se"
+      },
+      {
+        "title": "Except as described in Part I, Item 3 of this Form 10-K under the heading \u201cLegal Proceedings\u201d and in Part II, Item 8 of this Form 10-K in the Notes to",
+        "summary": "Except as described in Part I, Item 3 of this Form 10-K under the heading \u201cLegal Proceedings\u201d and in Part II, Item 8 of this Form 10-K in the Notes to Consolidated Financial Statements in Note 12, \u201cCommitments, Contingencies and Supply Concentrations\u201d under the heading \u201cContingencies,\u201d in the opinio"
+      },
+      {
+        "title": "The outcome of litigation or government investigations is inherently uncertain. If one or more legal matters were resolved against the Company or an i",
+        "summary": "The outcome of litigation or government investigations is inherently uncertain. If one or more legal matters were resolved against the Company or an indemnified third party in a reporting period for amounts above management\u2019s expectations, the Company\u2019s results of operations and financial condition"
+      },
+      {
+        "title": "The Company is subject to complex and changing laws and regulations worldwide, which exposes the Company to potential liabilities, increased costs and",
+        "summary": "The Company is subject to complex and changing laws and regulations worldwide, which exposes the Company to potential liabilities, increased costs and other adverse effects on the Company\u2019s business."
+      },
+      {
+        "title": "The Company\u2019s global operations are subject to complex and changing laws and regulations on subjects, including antitrust; privacy, data security and ",
+        "summary": "The Company\u2019s global operations are subject to complex and changing laws and regulations on subjects, including antitrust; privacy, data security and data localization; consumer protection; advertising, sales, billing and e-commerce; financial services and technology; product liability; intellectual"
+      },
+      {
+        "title": "Compliance with these laws and regulations is onerous and expensive. New and changing laws and regulations can adversely affect the Company\u2019s business",
+        "summary": "Compliance with these laws and regulations is onerous and expensive. New and changing laws and regulations can adversely affect the Company\u2019s business by increasing the Company\u2019s costs, limiting the Company\u2019s ability to offer a product, service or feature to customers, imposing changes to the design"
+      },
+      {
+        "title": "The technology industry, including, in some instances, the Company, is subject to intense media, political and regulatory scrutiny, which exposes the ",
+        "summary": "The technology industry, including, in some instances, the Company, is subject to intense media, political and regulatory scrutiny, which exposes the Company to increasing regulation, government investigations, legal actions and penalties."
+      },
+      {
+        "title": "From time to time, the Company has made changes to its App Store, including actions taken in response to litigation, competition, market conditions an",
+        "summary": "From time to time, the Company has made changes to its App Store, including actions taken in response to litigation, competition, market conditions and legal and regulatory requirements. The Company expects to make further business changes in the future, including as a result of legislative initiati"
+      },
+      {
+        "title": "The Company is also currently subject to antitrust investigations in various jurisdictions around the world, which can result in legal proceedings and",
+        "summary": "The Company is also currently subject to antitrust investigations in various jurisdictions around the world, which can result in legal proceedings and claims against the Company that could, individually or in the aggregate, have a materially adverse impact on the Company\u2019s business, results of opera"
+      },
+      {
+        "title": "Further, the Company has commercial relationships with other companies in the technology industry that are or may become subject to investigations and",
+        "summary": "Further, the Company has commercial relationships with other companies in the technology industry that are or may become subject to investigations and litigation that, if resolved against those other companies, could materially adversely affect the Company\u2019s commercial relationships with those busin"
+      },
+      {
+        "title": "There can be no assurance the Company\u2019s business will not be materially adversely affected, individually or in the aggregate, by the outcomes of such ",
+        "summary": "There can be no assurance the Company\u2019s business will not be materially adversely affected, individually or in the aggregate, by the outcomes of such investigations, litigation or changes to laws and regulations in the future. Changes to the Company\u2019s business practices to comply with new laws and r"
+      },
+      {
+        "title": "The Company is subject to changes in tax rates, the adoption of new U.S. or international tax legislation and exposure to additional tax liabilities.",
+        "summary": "The Company is subject to changes in tax rates, the adoption of new U.S. or international tax legislation and exposure to additional tax liabilities."
+      }
+    ],
+    "Technology/Cyber": [
+      {
+        "title": "The Company\u2019s business and reputation are impacted by information technology system failures and network disruptions.",
+        "summary": "The Company\u2019s business and reputation are impacted by information technology system failures and network disruptions."
+      },
+      {
+        "title": "The Company and its global supply chain are dependent on complex information technology systems and are exposed to information technology system failu",
+        "summary": "The Company and its global supply chain are dependent on complex information technology systems and are exposed to information technology system failures or network disruptions caused by natural disasters, accidents, power disruptions, telecommunications failures, acts of terrorism or war, computer"
+      },
+      {
+        "title": "The Company\u2019s business also requires it to share confidential information with suppliers and other third parties. The Company relies on global supplie",
+        "summary": "The Company\u2019s business also requires it to share confidential information with suppliers and other third parties. The Company relies on global suppliers that are also exposed to ransomware and other malicious attacks that can disrupt business operations."
+      },
+      {
+        "title": "The Company has implemented systems and processes intended to secure its information technology systems and prevent unauthorized access to or loss of ",
+        "summary": "The Company has implemented systems and processes intended to secure its information technology systems and prevent unauthorized access to or loss of sensitive data, and mitigate the impact of unauthorized access, including through the use of encryption and authentication technologies. As with all c"
+      },
+      {
+        "title": "While the Company maintains insurance coverage that is intended to address certain aspects of data security risks, such insurance coverage may be insu",
+        "summary": "While the Company maintains insurance coverage that is intended to address certain aspects of data security risks, such insurance coverage may be insufficient to cover all losses or all types of claims that may arise."
+      },
+      {
+        "title": "The Company\u2019s stock has experienced substantial price volatility in the past and may continue to do so in the future. Additionally, the Company, the t",
+        "summary": "The Company\u2019s stock has experienced substantial price volatility in the past and may continue to do so in the future. Additionally, the Company, the technology industry and the stock market as a whole have, from time to time, experienced extreme stock price and volume fluctuations that have affected"
+      }
+    ],
+    "Competitive": [
+      {
+        "title": "Political events, trade and other international disputes, war, terrorism, natural disasters, public health issues, industrial accidents and other busi",
+        "summary": "Political events, trade and other international disputes, war, terrorism, natural disasters, public health issues, industrial accidents and other business interruptions can harm or disrupt international commerce and the global economy, and could have a material adverse effect on the Company and its"
+      },
+      {
+        "title": "The Company\u2019s products and services are offered in highly competitive global markets characterized by aggressive price competition and resulting downw",
+        "summary": "The Company\u2019s products and services are offered in highly competitive global markets characterized by aggressive price competition and resulting downward pressure on gross margins, frequent introduction of new products and services, short product life cycles, evolving industry standards, continual i"
+      },
+      {
+        "title": "The Company has a minority market share in the global smartphone, personal computer and tablet markets. The Company faces substantial competition in t",
+        "summary": "The Company has a minority market share in the global smartphone, personal computer and tablet markets. The Company faces substantial competition in these markets from companies that have significant technical, marketing, distribution and other resources, as well as established hardware, software an"
+      },
+      {
+        "title": "Additionally, the Company faces significant competition as competitors imitate the Company\u2019s product features and applications within their products o",
+        "summary": "Additionally, the Company faces significant competition as competitors imitate the Company\u2019s product features and applications within their products or collaborate to offer solutions that are more competitive than those they currently offer. The Company also expects competition to intensify as compe"
+      },
+      {
+        "title": "The Company\u2019s services also face substantial competition, including from companies that have significant resources and experience and have established",
+        "summary": "The Company\u2019s services also face substantial competition, including from companies that have significant resources and experience and have established service offerings with large customer bases. The Company competes with business models that provide content to users for free."
+      },
+      {
+        "title": "The Company\u2019s minority market share in the global smartphone, personal computer and tablet markets can make developers less inclined to develop or upg",
+        "summary": "The Company\u2019s minority market share in the global smartphone, personal computer and tablet markets can make developers less inclined to develop or upgrade software for the Company\u2019s products and more inclined to devote their resources to developing and upgrading software for competitors\u2019 products wi"
+      },
+      {
+        "title": "The Company also produces its own digital content, which can be costly to produce due to intense and increasing competition for talent, content and su",
+        "summary": "The Company also produces its own digital content, which can be costly to produce due to intense and increasing competition for talent, content and subscribers, and may fail to appeal to the Company\u2019s customers."
+      },
+      {
+        "title": "The Company distributes its products and certain of its services through cellular network carriers, wholesalers, retailers and resellers, many of whic",
+        "summary": "The Company distributes its products and certain of its services through cellular network carriers, wholesalers, retailers and resellers, many of which distribute products and services from competitors. The Company also sells its products and services and resells third-party products in most of its"
+      },
+      {
+        "title": "Investment in new business strategies and acquisitions could disrupt the Company\u2019s ongoing business, present risks not originally contemplated and mat",
+        "summary": "Investment in new business strategies and acquisitions could disrupt the Company\u2019s ongoing business, present risks not originally contemplated and materially adversely affect the Company\u2019s business, reputation, results of operations and financial condition."
+      }
+    ],
+    "Operational": [
+      {
+        "title": "The Company\u2019s business, reputation, results of operations, financial condition and stock price can be affected by a number of factors, whether current",
+        "summary": "The Company\u2019s business, reputation, results of operations, financial condition and stock price can be affected by a number of factors, whether currently known or unknown, including those described below. When any one or more of these risks materialize from time to time, the Company\u2019s business, reput"
+      },
+      {
+        "title": "Because of the following factors, as well as other factors affecting the Company\u2019s results of operations and financial condition, past financial perfo",
+        "summary": "Because of the following factors, as well as other factors affecting the Company\u2019s results of operations and financial condition, past financial performance should not be considered to be a reliable indicator of future performance, and investors should not use historical trends to anticipate results"
+      },
+      {
+        "title": "This section should be read in conjunction with Part II, Item 7, \u201cManagement\u2019s Discussion and Analysis of Financial Condition and Results of Operation",
+        "summary": "This section should be read in conjunction with Part II, Item 7, \u201cManagement\u2019s Discussion and Analysis of Financial Condition and Results of Operations\u201d and the consolidated financial statements and accompanying notes in Part II, Item 8, \u201cFinancial Statements and Supplementary Data\u201d of this Form 10-"
+      },
+      {
+        "title": "The Company\u2019s operations and performance depend significantly on global and regional economic conditions and adverse economic conditions can materiall",
+        "summary": "The Company\u2019s operations and performance depend significantly on global and regional economic conditions and adverse economic conditions can materially adversely affect the Company\u2019s business, results of operations and financial condition."
+      },
+      {
+        "title": "The Company has international operations with sales outside the U.S. representing a majority of the Company\u2019s total net sales. In addition, the Compan",
+        "summary": "The Company has international operations with sales outside the U.S. representing a majority of the Company\u2019s total net sales. In addition, the Company\u2019s global supply chain is large and complex and a majority of the Company\u2019s supplier facilities, including manufacturing and assembly sites, are loca"
+      },
+      {
+        "title": "Many of the Company\u2019s operations and facilities, as well as critical business operations of the Company\u2019s suppliers and contract manufacturers, are in",
+        "summary": "Many of the Company\u2019s operations and facilities, as well as critical business operations of the Company\u2019s suppliers and contract manufacturers, are in locations that are prone to earthquakes and other natural disasters. In addition, such operations and facilities are subject to the risk of interrupt"
+      },
+      {
+        "title": "The Company\u2019s operations are also subject to the risks of industrial accidents at its suppliers and contract manufacturers. While the Company\u2019s suppli",
+        "summary": "The Company\u2019s operations are also subject to the risks of industrial accidents at its suppliers and contract manufacturers. While the Company\u2019s suppliers are required to maintain safe working environments and operations, an industrial accident could occur and could result in serious injuries or loss"
+      },
+      {
+        "title": "The Company\u2019s business, results of operations and financial condition depend substantially on the Company\u2019s ability to continually improve its product",
+        "summary": "The Company\u2019s business, results of operations and financial condition depend substantially on the Company\u2019s ability to continually improve its products and services to maintain their functional and design advantages. There can be no assurance the Company will be able to continue to provide products"
+      },
+      {
+        "title": "The Company depends on component and product manufacturing and logistical services provided by outsourcing partners, many of which are located outside",
+        "summary": "The Company depends on component and product manufacturing and logistical services provided by outsourcing partners, many of which are located outside of the U.S."
+      },
+      {
+        "title": "Substantially all of the Company\u2019s manufacturing is performed in whole or in part by outsourcing partners located primarily in China mainland, India, ",
+        "summary": "Substantially all of the Company\u2019s manufacturing is performed in whole or in part by outsourcing partners located primarily in China mainland, India, Japan, South Korea, Taiwan and Vietnam, and a significant concentration of this manufacturing is currently performed by a small number of outsourcing"
+      },
+      {
+        "title": "The Company has invested in manufacturing process equipment, much of which is held at certain of its outsourcing partners, and has made prepayments to",
+        "summary": "The Company has invested in manufacturing process equipment, much of which is held at certain of its outsourcing partners, and has made prepayments to certain of its suppliers associated with long-term supply agreements. While these arrangements help ensure the supply of components and finished good"
+      },
+      {
+        "title": "The Company\u2019s products and services may be affected from time to time by design and manufacturing defects that could materially adversely affect the C",
+        "summary": "The Company\u2019s products and services may be affected from time to time by design and manufacturing defects that could materially adversely affect the Company\u2019s business and result in harm to the Company\u2019s reputation."
+      },
+      {
+        "title": "The Company offers complex hardware and software products and services that can be affected by design and manufacturing defects. Sophisticated operati",
+        "summary": "The Company offers complex hardware and software products and services that can be affected by design and manufacturing defects. Sophisticated operating system software and applications, such as those offered by the Company, often have issues that can unexpectedly interfere with the intended operati"
+      },
+      {
+        "title": "The Company orders components for its products and builds inventory in advance of product announcements and shipments. Manufacturing purchase obligati",
+        "summary": "The Company orders components for its products and builds inventory in advance of product announcements and shipments. Manufacturing purchase obligations cover the Company\u2019s forecasted component and manufacturing requirements, typically for periods up to 150 days."
+      },
+      {
+        "title": "The Company relies on access to third-party intellectual property, which may not be available to the Company on commercially reasonable terms or at al",
+        "summary": "The Company relies on access to third-party intellectual property, which may not be available to the Company on commercially reasonable terms or at all."
+      },
+      {
+        "title": "The Company\u2019s future performance depends in part on support from third-party software developers.",
+        "summary": "The Company\u2019s future performance depends in part on support from third-party software developers."
+      },
+      {
+        "title": "The Company believes decisions by customers to purchase its hardware products depend in part on the availability of third-party software applications ",
+        "summary": "The Company believes decisions by customers to purchase its hardware products depend in part on the availability of third-party software applications and services. There can be no assurance third-party developers will continue to develop and maintain software applications and services for the Compan"
+      },
+      {
+        "title": "The Company believes the availability of third-party software applications and services for its products depends in part on the developers\u2019 perception",
+        "summary": "The Company believes the availability of third-party software applications and services for its products depends in part on the developers\u2019 perception and analysis of the relative benefits of developing, maintaining and upgrading such software and services for the Company\u2019s products compared to comp"
+      },
+      {
+        "title": "The Company distributes third-party applications for its products through the App Store. For the vast majority of applications, developers keep all of",
+        "summary": "The Company distributes third-party applications for its products through the App Store. For the vast majority of applications, developers keep all of the revenue they generate on the App Store."
+      }
+    ]
+  },
+  "raw_titles": [
+    "The Company\u2019s business, reputation, results of operations, financial condition and stock price can be affected by a number of factors, whether current",
+    "Because of the following factors, as well as other factors affecting the Company\u2019s results of operations and financial condition, past financial perfo",
+    "This section should be read in conjunction with Part II, Item 7, \u201cManagement\u2019s Discussion and Analysis of Financial Condition and Results of Operation",
+    "The Company\u2019s operations and performance depend significantly on global and regional economic conditions and adverse economic conditions can materiall",
+    "The Company has international operations with sales outside the U.S. representing a majority of the Company\u2019s total net sales. In addition, the Compan",
+    "Adverse macroeconomic conditions, including slow growth or recession, high unemployment, inflation, tighter credit, higher interest rates, and currenc",
+    "In addition to an adverse impact on demand for the Company\u2019s products and services, uncertainty about, or a decline in, global or regional economic co",
+    "Adverse economic conditions can also lead to increased credit and collectibility risk on the Company\u2019s trade receivables; the failure of derivative co",
+    "The Company\u2019s business can be impacted by political events, trade and other international disputes, war, terrorism, natural disasters, public health i",
+    "Political events, trade and other international disputes, war, terrorism, natural disasters, public health issues, industrial accidents and other busi",
+    "The Company has a large, global business with sales outside the U.S. representing a majority of the Company\u2019s total net sales, and the Company believe",
+    "Many of the Company\u2019s operations and facilities, as well as critical business operations of the Company\u2019s suppliers and contract manufacturers, are in",
+    "The Company\u2019s operations are also subject to the risks of industrial accidents at its suppliers and contract manufacturers. While the Company\u2019s suppli",
+    "While the Company maintains insurance coverage for certain types of losses, such insurance coverage may be insufficient to cover all losses that may a",
+    "Global markets for the Company\u2019s products and services are highly competitive and subject to rapid technological change, and the Company may be unable",
+    "The Company\u2019s products and services are offered in highly competitive global markets characterized by aggressive price competition and resulting downw",
+    "The Company\u2019s ability to compete successfully depends heavily on ensuring the continuing and timely introduction of innovative new products, services ",
+    "The Company currently holds a significant number of patents, trademarks and copyrights and has registered, and applied to register, additional patents",
+    "The Company has a minority market share in the global smartphone, personal computer and tablet markets. The Company faces substantial competition in t",
+    "Additionally, the Company faces significant competition as competitors imitate the Company\u2019s product features and applications within their products o",
+    "The Company\u2019s services also face substantial competition, including from companies that have significant resources and experience and have established",
+    "The Company\u2019s business, results of operations and financial condition depend substantially on the Company\u2019s ability to continually improve its product",
+    "To remain competitive and stimulate customer demand, the Company must successfully manage frequent introductions and transitions of products and servi",
+    "Due to the highly volatile and competitive nature of the markets and industries in which the Company competes, the Company must continually introduce ",
+    "The Company depends on component and product manufacturing and logistical services provided by outsourcing partners, many of which are located outside",
+    "Substantially all of the Company\u2019s manufacturing is performed in whole or in part by outsourcing partners located primarily in China mainland, India, ",
+    "The Company relies on single-source outsourcing partners in the U.S., Asia and Europe to supply and manufacture many components, and on outsourcing pa",
+    "The Company has invested in manufacturing process equipment, much of which is held at certain of its outsourcing partners, and has made prepayments to",
+    "Future operating results depend upon the Company\u2019s ability to obtain components in sufficient quantities on commercially reasonable terms.",
+    "Because the Company currently obtains certain components from single or limited sources, the Company is subject to significant supply and pricing risk",
+    "The Company\u2019s new products often utilize custom components available from only one source. When a component or product uses new technologies, initial ",
+    "The Company\u2019s products and services may be affected from time to time by design and manufacturing defects that could materially adversely affect the C",
+    "The Company offers complex hardware and software products and services that can be affected by design and manufacturing defects. Sophisticated operati",
+    "The Company is exposed to the risk of write-downs on the value of its inventory and other assets, in addition to purchase commitment cancellation risk",
+    "The Company records a write-down for product and component inventories that have become obsolete or exceed anticipated demand, or for which cost excee",
+    "The Company orders components for its products and builds inventory in advance of product announcements and shipments. Manufacturing purchase obligati",
+    "The Company relies on access to third-party intellectual property, which may not be available to the Company on commercially reasonable terms or at al",
+    "The Company\u2019s products and services are designed to include intellectual property owned by third parties, which requires licenses from those third par",
+    "The Company\u2019s future performance depends in part on support from third-party software developers.",
+    "The Company believes decisions by customers to purchase its hardware products depend in part on the availability of third-party software applications ",
+    "The Company believes the availability of third-party software applications and services for its products depends in part on the developers\u2019 perception",
+    "The Company\u2019s minority market share in the global smartphone, personal computer and tablet markets can make developers less inclined to develop or upg",
+    "The Company relies on the continued availability and development of compelling and innovative software applications for its products. The Company\u2019s pr",
+    "The Company distributes third-party applications for its products through the App Store. For the vast majority of applications, developers keep all of",
+    "Failure to obtain or create digital content that appeals to the Company\u2019s customers, or to make such content available on commercially reasonable term",
+    "The Company contracts with numerous third parties to offer their digital content to customers. This includes the right to sell, or offer subscriptions",
+    "The Company also produces its own digital content, which can be costly to produce due to intense and increasing competition for talent, content and su",
+    "Some third-party digital content providers require the Company to provide digital rights management and other security solutions. If requirements chan",
+    "The Company\u2019s success depends largely on the talents and efforts of its team members, the continued service and availability of highly skilled employe",
+    "Much of the Company\u2019s future success depends on the talents and efforts of its team members and the continued availability and service of key personne",
+    "The Company believes that its distinctive and inclusive culture is a significant driver of its success. If the Company is unable to nurture its cultur",
+    "The Company depends on the performance of carriers, wholesalers, retailers and other resellers.",
+    "The Company distributes its products and certain of its services through cellular network carriers, wholesalers, retailers and resellers, many of whic",
+    "Some carriers providing cellular network service for the Company\u2019s products offer financing, installment payment plans or subsidies for users\u2019 purchas",
+    "The Company has invested and will continue to invest in programs to enhance reseller sales, including staffing selected resellers\u2019 stores with Company",
+    "The Company\u2019s business and reputation are impacted by information technology system failures and network disruptions.",
+    "The Company and its global supply chain are dependent on complex information technology systems and are exposed to information technology system failu",
+    "Losses or unauthorized access to or releases of confidential information, including personal information, could subject the Company to significant rep",
+    "The Company\u2019s business requires it to use and store confidential information, including personal information, with respect to the Company\u2019s customers ",
+    "The Company\u2019s business also requires it to share confidential information with suppliers and other third parties. The Company relies on global supplie",
+    "The Company experiences malicious attacks and other attempts to gain unauthorized access to its systems on a regular basis. These attacks seek to comp",
+    "Although malicious attacks perpetrated to gain access to confidential information, including personal information, affect many companies across variou",
+    "The Company has implemented systems and processes intended to secure its information technology systems and prevent unauthorized access to or loss of ",
+    "While the Company maintains insurance coverage that is intended to address certain aspects of data security risks, such insurance coverage may be insu",
+    "Investment in new business strategies and acquisitions could disrupt the Company\u2019s ongoing business, present risks not originally contemplated and mat",
+    "The Company has invested, and in the future may invest, in new business strategies or acquisitions. Such endeavors may involve significant risks and u",
+    "The Company\u2019s retail operations are subject to many factors that pose risks and uncertainties and could adversely impact the Company\u2019s business, resul",
+    "The Company\u2019s business, results of operations and financial condition could be adversely impacted by unfavorable results of legal proceedings or gover",
+    "The Company is subject to various claims, legal proceedings and government investigations that have arisen in the ordinary course of business and have",
+    "The Company has faced and continues to face a significant number of patent claims relating to its cellular-enabled products, and new claims may arise ",
+    "Regardless of the merit of particular claims, defending against litigation or responding to government investigations can be expensive, time-consuming",
+    "Except as described in Part I, Item 3 of this Form 10-K under the heading \u201cLegal Proceedings\u201d and in Part II, Item 8 of this Form 10-K in the Notes to",
+    "The outcome of litigation or government investigations is inherently uncertain. If one or more legal matters were resolved against the Company or an i",
+    "While the Company maintains insurance coverage for certain types of claims, such insurance coverage may be insufficient to cover all losses or all typ",
+    "The Company is subject to complex and changing laws and regulations worldwide, which exposes the Company to potential liabilities, increased costs and",
+    "The Company\u2019s global operations are subject to complex and changing laws and regulations on subjects, including antitrust; privacy, data security and ",
+    "Compliance with these laws and regulations is onerous and expensive. New and changing laws and regulations can adversely affect the Company\u2019s business",
+    "Expectations relating to environmental, social and governance considerations and related reporting obligations expose the Company to potential liabili",
+    "Many governments, regulators, investors, employees, customers and other stakeholders are increasingly focused on environmental, social and governance ",
+    "The technology industry, including, in some instances, the Company, is subject to intense media, political and regulatory scrutiny, which exposes the ",
+    "From time to time, the Company has made changes to its App Store, including actions taken in response to litigation, competition, market conditions an",
+    "The Company is also currently subject to antitrust investigations in various jurisdictions around the world, which can result in legal proceedings and",
+    "Further, the Company has commercial relationships with other companies in the technology industry that are or may become subject to investigations and",
+    "There can be no assurance the Company\u2019s business will not be materially adversely affected, individually or in the aggregate, by the outcomes of such ",
+    "The Company\u2019s business is subject to a variety of U.S. and international laws, rules, policies and other obligations regarding data protection.",
+    "The Company is subject to an increasing number of federal, state and international laws relating to the collection, use, retention, security and trans",
+    "The Company makes statements about its use and disclosure of personal information through its privacy policy, information provided on its website, pre",
+    "In addition to the risks generally relating to the collection, use, retention, security and transfer of personal information, the Company is also subj",
+    "Payment card data is also subject to additional requirements. Under payment card rules and obligations, if cardholder information is potentially compr",
+    "The Company expects its quarterly net sales and results of operations to fluctuate.",
+    "The Company\u2019s profit margins vary across its products, services, geographic segments and distribution channels. For example, the gross margins on the ",
+    "The Company has historically experienced higher net sales in its first quarter compared to other quarters in its fiscal year due in part to seasonal h",
+    "The Company\u2019s financial performance is subject to risks associated with changes in the value of the U.S. dollar relative to local currencies.",
+    "The Company\u2019s primary exposure to movements in foreign exchange rates relates to non\u2013U.S. dollar\u2013denominated sales, cost of sales and operating expens",
+    "The weakening of foreign currencies relative to the U.S. dollar adversely affects the U.S. dollar value of the Company\u2019s foreign currency\u2013denominated ",
+    "Conversely, a strengthening of foreign currencies relative to the U.S. dollar, while generally beneficial to the Company\u2019s foreign currency\u2013denominate",
+    "The Company uses derivative instruments, such as foreign currency forward and option contracts, to hedge certain exposures to fluctuations in foreign ",
+    "The Company is exposed to credit risk and fluctuations in the values of its investment portfolio.",
+    "The Company\u2019s investments can be negatively affected by changes in liquidity, credit deterioration, financial results, market and economic conditions,",
+    "The Company is exposed to credit risk on its trade accounts receivable, vendor non-trade receivables and prepayments related to long-term supply agree",
+    "The Company distributes its products and certain of its services through third-party cellular network carriers, wholesalers, retailers and resellers. ",
+    "The Company is subject to changes in tax rates, the adoption of new U.S. or international tax legislation and exposure to additional tax liabilities.",
+    "The Company is subject to taxes in the U.S. and numerous foreign jurisdictions, including Ireland and Singapore, where a number of the Company\u2019s subsi",
+    "The Company is also subject to the examination of its tax returns and other tax matters by the U.S. Internal Revenue Service and other tax authorities",
+    "The Company\u2019s stock has experienced substantial price volatility in the past and may continue to do so in the future. Additionally, the Company, the t"
+  ]
+}

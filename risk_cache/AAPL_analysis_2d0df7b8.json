@@ -1,0 +1,261 @@
+{
+  "yoy_diffs": {
+    "FY2021_to_FY2022": {
+      "new_risks": [
+        {
+          "title": "Distribution Channel Dependency Risk",
+          "summary": "Apple added explicit risk language around its reliance on cellular network carriers, wholesalers, retailers and resellers, many of which distribute competing products, highlighting channel conflict and dependency as a distinct concern.",
+          "category": "Competitive"
+        },
+        {
+          "title": "Acquisitions and Business Strategy Materiality Upgrade",
+          "summary": "The risk around investment in new business strategies and acquisitions was upgraded to note that such activities 'materially' adversely affect results, signaling greater concern about M&A integration and strategic disruption.",
+          "category": "Competitive"
+        }
+      ],
+      "removed_risks": [
+        {
+          "title": "COVID-19 Compounding Risk Amplifier",
+          "summary": "FY2021 included a specific sub-risk noting that COVID-19 adverse effects could amplify other existing risk factors; this compounding framing was retained but de-emphasized in FY2022.",
+          "category": "Operational"
+        },
+        {
+          "title": "Broad Business Condition Introductory Risk",
+          "summary": "FY2021 contained a broader introductory framing risk about stock price and business conditions being affected by numerous factors; this was reworded and consolidated in FY2022.",
+          "category": "Operational"
+        }
+      ],
+      "escalated_risks": [
+        {
+          "title": "Regulatory Compliance Cost Escalation",
+          "summary": "FY2021 language noted compliance was 'onerous and expensive, increasing the cost of conducting global operations'; FY2022 sharpened this to emphasize that new and changing laws 'can adversely affect the Company's business' more directly.",
+          "what_changed": "Language shifted from describing ongoing cost burden to emphasizing forward-looking adverse business impact from regulatory change, reflecting heightened regulatory activity globally.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Macroeconomic Conditions Including Tariffs",
+          "summary": "Both years cite adverse macro conditions, but FY2022 context reflects actual inflationary pressures, supply chain disruptions, and geopolitical tensions materializing post-COVID, elevating the practical severity of this risk.",
+          "what_changed": "Risk moved from hypothetical to actively materializing, with real-world inflation, interest rate hikes, and trade tensions making this risk more urgent in FY2022.",
+          "category": "Macro/Market"
+        }
+      ],
+      "de_escalated_risks": [
+        {
+          "title": "COVID-19 Pandemic Specific Risk",
+          "summary": "FY2021 had prominent COVID-19 specific risk items; by FY2022 these were retained but with reduced urgency as pandemic impacts became more manageable and supply chains partially normalized.",
+          "what_changed": "COVID-19 risk language was maintained but its prominence and specificity declined as the acute phase of the pandemic receded and Apple adapted operations.",
+          "category": "Operational"
+        }
+      ],
+      "unchanged_count": 48,
+      "risk_trajectory": "STABLE"
+    },
+    "FY2022_to_FY2023": {
+      "new_risks": [
+        {
+          "title": "Manufacturing Geographic Concentration \u2014 China, India, Vietnam",
+          "summary": "FY2023 added explicit disclosure that substantially all manufacturing is performed by outsourcing partners located primarily in China mainland, India, and Vietnam, naming specific geographies as concentration risks.",
+          "category": "Operational"
+        },
+        {
+          "title": "Manufacturing Equipment and Prepayment Exposure",
+          "summary": "Apple disclosed that it has invested in manufacturing process equipment held at outsourcing partners and made prepayments to suppliers, creating financial exposure if those relationships are disrupted.",
+          "category": "Operational"
+        },
+        {
+          "title": "Product and Service Design and Manufacturing Defects",
+          "summary": "A new risk was added noting that Apple's products and services may be affected by design and manufacturing defects that could materially adversely affect the Company's reputation and financial results.",
+          "category": "Operational"
+        },
+        {
+          "title": "Patent Claims Moved to Regulatory/Legal Category",
+          "summary": "The cellular-enabled product patent claims risk was reclassified from Technology/Cyber into Regulatory/Legal, reflecting the legal and litigation nature of patent disputes rather than purely technical risk.",
+          "category": "Regulatory/Legal"
+        }
+      ],
+      "removed_risks": [
+        {
+          "title": "COVID-19 Pandemic Risk",
+          "summary": "Explicit COVID-19 pandemic risk items were removed entirely from FY2023 filings, reflecting the end of pandemic-era disclosures as a distinct risk category.",
+          "category": "Operational"
+        },
+        {
+          "title": "Antitrust Investigation Specific Callout",
+          "summary": "The standalone bullet specifically calling out antitrust investigations in various jurisdictions was removed as a separate item, with antitrust risk absorbed into broader regulatory and legal proceedings language.",
+          "category": "Regulatory/Legal"
+        }
+      ],
+      "escalated_risks": [
+        {
+          "title": "Supply Chain Geographic Concentration Risk",
+          "summary": "The risk around outsourcing partner concentration was significantly escalated with specific country naming and new sub-risks around equipment investment and prepayments.",
+          "what_changed": "FY2023 added granular geographic specificity (China, India, Vietnam) and financial exposure details (equipment held at partners, prepayments) that were absent in FY2022, reflecting post-COVID supply chain restructuring concerns.",
+          "category": "Operational"
+        },
+        {
+          "title": "App Store Regulatory and Litigation Pressure",
+          "summary": "App Store risk language evolved to reference 'litigation' explicitly alongside competition and market conditions, reflecting actual court rulings and regulatory orders affecting App Store policies.",
+          "what_changed": "FY2022 referenced 'competition, market and legal conditions'; FY2023 added 'litigation' as a named driver of App Store changes, reflecting escalating legal battles globally.",
+          "category": "Regulatory/Legal"
+        }
+      ],
+      "de_escalated_risks": [
+        {
+          "title": "COVID-19 Compounding and Amplification Risk",
+          "summary": "The pandemic-specific risk language that had been prominent in FY2021 and FY2022 was fully retired, representing a significant de-escalation of this risk category.",
+          "what_changed": "Complete removal of COVID-19 specific risk items, reducing the operational risk count related to pandemic disruption and signaling management's view that pandemic risk is no longer a material standalone concern.",
+          "category": "Operational"
+        }
+      ],
+      "unchanged_count": 44,
+      "risk_trajectory": "INCREASING"
+    },
+    "FY2023_to_FY2024": {
+      "new_risks": [
+        {
+          "title": "Supply Chain Change and Addition Risk",
+          "summary": "FY2024 added a new risk noting that changes or additions to Apple's supply chain require considerable time and resources and involve significant risks and uncertainties, reflecting active supply chain diversification efforts.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Regulatory Change with Little or No Advance Notice",
+          "summary": "A new risk was added warning that regulatory changes and other actions that materially adversely affect Apple's business may be announced with little or no advance notice, limiting the Company's ability to prepare.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Business Interruption Recovery Time and Expenditure",
+          "summary": "FY2024 added explicit language that following any interruption to its business, Apple can require substantial recovery time and experience significant expenditures to resume operations.",
+          "category": "Operational"
+        },
+        {
+          "title": "Geopolitical Event Manufacturing Disruption Detail",
+          "summary": "FY2024 added a specific sub-risk noting that geopolitical and other events can make it difficult or impossible to manufacture and deliver products, creating delays and inefficiencies in supply chains.",
+          "category": "Operational"
+        }
+      ],
+      "removed_risks": [
+        {
+          "title": "Manufacturing Equipment and Prepayment Exposure",
+          "summary": "The FY2023 specific disclosure about Apple's investment in manufacturing process equipment held at outsourcing partners and prepayments to suppliers was removed as a standalone risk item in FY2024.",
+          "category": "Operational"
+        },
+        {
+          "title": "Antitrust Investigation Standalone Risk",
+          "summary": "The specific standalone antitrust investigation risk item that had appeared in earlier years was further consolidated into broader regulatory risk language in FY2024.",
+          "category": "Regulatory/Legal"
+        }
+      ],
+      "escalated_risks": [
+        {
+          "title": "Regulatory Scrutiny and Sudden Regulatory Action",
+          "summary": "FY2024 added new language about regulatory changes arriving with little or no advance notice, escalating the urgency of regulatory risk beyond the general compliance burden described in prior years.",
+          "what_changed": "New sub-risk about sudden regulatory action without advance notice was added, reflecting Apple's experience with rapid regulatory interventions in the EU (Digital Markets Act) and other jurisdictions.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Supply Chain Diversification Execution Risk",
+          "summary": "The risk around supply chain changes was escalated with new language about the time, resources, and uncertainties involved in supply chain additions, reflecting active India and Vietnam manufacturing ramp.",
+          "what_changed": "FY2024 added explicit risk that supply chain changes themselves carry execution risk, not just the concentration in existing locations, reflecting the complexity of Apple's ongoing geographic diversification.",
+          "category": "Regulatory/Legal"
+        }
+      ],
+      "de_escalated_risks": [
+        {
+          "title": "Product Design and Manufacturing Defects",
+          "summary": "The product defect risk that was newly added in FY2023 was retained but without additional escalation language, suggesting it stabilized as a standard operational disclosure.",
+          "what_changed": "Risk language remained similar to FY2023 without material escalation, indicating this risk was incorporated as a standard disclosure rather than a growing concern.",
+          "category": "Operational"
+        }
+      ],
+      "unchanged_count": 45,
+      "risk_trajectory": "INCREASING"
+    },
+    "FY2024_to_FY2025": {
+      "new_risks": [
+        {
+          "title": "Intellectual Property Protection and Regulatory Enforcement Risk",
+          "summary": "FY2025 added a new risk noting that Apple's ability to compete depends on effective protection and enforcement of its intellectual property rights, and that regulatory changes could undermine this protection.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Third-Party Technology Licensing Dependency",
+          "summary": "A new Technology/Cyber risk was added noting that Apple's products and services include technology or intellectual property that must be licensed from third parties, creating dependency and potential disruption risk.",
+          "category": "Technology/Cyber"
+        },
+        {
+          "title": "Executive Orders and Enforcement Priorities as Regulatory Risk",
+          "summary": "FY2025 expanded regulatory risk language to explicitly include executive orders, directives, and enforcement priorities alongside laws and regulations, reflecting the impact of U.S. executive branch actions on Apple's business.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Competitive Risk Tied to Business Survival",
+          "summary": "FY2025 added an explicit operational risk stating that if Apple is unable to compete successfully, its business, reputation, results of operations, financial condition and stock price can be materially adversely affected.",
+          "category": "Operational"
+        },
+        {
+          "title": "Cybersecurity Specificity \u2014 Hacking and Ransomware",
+          "summary": "FY2025 replaced the general security implementation language with more specific language about vulnerability to hacking, ransomware, and other cyber threats, reflecting the evolving threat landscape.",
+          "category": "Technology/Cyber"
+        }
+      ],
+      "removed_risks": [
+        {
+          "title": "Regulatory Change with Little or No Advance Notice",
+          "summary": "The FY2024 standalone risk about regulatory changes arriving without advance notice was absorbed into broader regulatory risk language in FY2025 rather than maintained as a distinct item.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "General Introductory Business Risk Factor Framing",
+          "summary": "The multi-year introductory boilerplate risk items about past financial performance not being indicative of future results were consolidated or removed in FY2025's restructured risk section.",
+          "category": "Operational"
+        }
+      ],
+      "escalated_risks": [
+        {
+          "title": "Regulatory and Executive Action Risk",
+          "summary": "FY2025 significantly expanded regulatory risk to include executive orders and enforcement priorities, reflecting the heightened policy uncertainty under the new U.S. administration and global regulatory fragmentation.",
+          "what_changed": "Language expanded from 'laws and regulations' to explicitly include 'executive orders, directives, and enforcement priorities,' and added a new sub-risk about how these risks increase as Apple's products and services evolve.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Patent Claims Scope Expansion to Standards-Enabled Products",
+          "summary": "FY2025 changed patent claim language from 'cellular-enabled products' to 'standards-enabled products,' broadening the scope of patent litigation risk beyond cellular to all standards-based technologies.",
+          "what_changed": "The shift from 'cellular-enabled' to 'standards-enabled' products materially broadens the universe of Apple products exposed to patent claims, reflecting expanding litigation risk across Wi-Fi, Bluetooth, and other standards.",
+          "category": "Regulatory/Legal"
+        },
+        {
+          "title": "Cybersecurity Threat Specificity",
+          "summary": "FY2025 replaced generic security language with explicit references to hacking and ransomware vulnerabilities, indicating a more acute awareness of specific cyber threat vectors.",
+          "what_changed": "Prior years described general security implementation adequacy concerns; FY2025 named specific attack types (hacking, ransomware), signaling escalated threat awareness and potential investor concern about cyber incidents.",
+          "category": "Technology/Cyber"
+        }
+      ],
+      "de_escalated_risks": [
+        {
+          "title": "Supply Chain Change Execution Risk",
+          "summary": "The FY2024 supply chain change risk was retained but without additional escalation, suggesting Apple's diversification efforts have matured and the acute execution risk has partially stabilized.",
+          "what_changed": "Language remained consistent with FY2024 without new urgency indicators, suggesting supply chain diversification is progressing as planned rather than encountering new unexpected obstacles.",
+          "category": "Regulatory/Legal"
+        }
+      ],
+      "unchanged_count": 43,
+      "risk_trajectory": "INCREASING"
+    }
+  },
+  "longitudinal": {
+    "emerging_themes": [
+      {
+        "theme": "Regulatory Fragmentation and Executive Action Risk",
+        "description": "Across the five-year period, regulatory risk evolved from general compliance burden language to encompass specific legislative actions (EU Digital Markets Act), antitrust enforcement, App Store litigation, and by FY2025, explicit inclusion of executive orders and enforcement priorities. This reflects Apple's growing exposure to fragmented, rapidly-changing global regulatory environments that can materially alter its business model with little warning."
+      },
+      {
+        "theme": "Supply Chain Geographic Concentration and Diversification Execution",
+        "description": "Beginning in FY2023, Apple began explicitly naming manufacturing geographies (China, India, Vietnam) and by FY2024 added risks around the execution challenges of supply chain diversification itself. This theme grew from a general outsourcing dependency risk into a multi-dimensional concern encompassing geopolitical exposure, financial prepayment risk, and the operational complexity of shifting manufacturing footprints."
+      },
+      {
+        "theme": "Cybersecurity Threat Sophistication",
+        "description": "Technology and cyber risk language became progressively more specific over the period, culminating in FY2025 with explicit references"
+      }
+    ]
+  }
+}
